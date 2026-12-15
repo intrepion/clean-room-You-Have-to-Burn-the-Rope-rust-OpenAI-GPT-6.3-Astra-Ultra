@@ -6,16 +6,20 @@ Rust and a native compiler toolchain.
 
 ```sh
 cargo run --release -p bellwake-desktop
+cargo run --release -p bellwake-desktop -- --ui raw
+cargo run --release -p bellwake-desktop -- --ui none
 cargo run --release -p bellwake-desktop --features gpui -- --ui gpui
 cargo run --release -p bellwake-desktop --features egui -- --ui egui
 cargo run --release -p bellwake-desktop --features slint -- --ui slint
 cargo run --release -p bellwake-desktop --features iced -- --ui iced
 ```
 
-The default build leaves out all four UI dependencies. Use `--all-features`
-to build them together and switch with `--ui none|gpui|egui|slint|iced`.
-The old `--features gpui --bin bellwake-gpui` command launches the shared
-client with GPUI selected.
+Running `bellwake` without `--ui` selects `raw` for play and benchmarks,
+even with `--all-features`. This draws the timer and pause menu without
+a UI framework. Use `--ui none` to skip the overlay entirely.
+The default build supports both modes. Build with `--all-features` to
+switch between `--ui raw|none|gpui|egui|slint|iced`. The legacy
+`--features gpui --bin bellwake-gpui` shortcut still selects GPUI.
 
 On Linux use a Wayland or X11 desktop, Vulkan or OpenGL drivers and system
 fonts. See the [native workflow](../../.github/workflows/native.yml) for
@@ -29,10 +33,10 @@ before building. This avoids linker errors when a generated DLL path is too long
 $env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'bellwake-target'
 ```
 
-The timer and menu panels below are actual adapter output. From left to
-right they show egui, GPUI, Iced and Slint on Linux.
+The panels below show raw, egui, GPUI, Iced and Slint output on Linux,
+from left to right. Raw and GPUI share the same bitmap font.
 
-![Timer and pause menu panels for egui, GPUI, Iced and Slint](../../docs/desktop-ui.png)
+![Timer and pause menu panels for raw, egui, GPUI, Iced and Slint](../../docs/desktop-ui.png)
 
 ## Controls
 
@@ -40,7 +44,7 @@ right they show egui, GPUI, Iced and Slint on Linux.
 - For one-pointer play, press the left or right third of the game to jump
   and keep holding to steer. Release on landing, then press again. The
   middle third jumps straight up. Tap the game after finishing to restart.
-- With a UI selected, click or tap **Pause**, or press P or Escape. Use
+- In every mode except `none`, click or tap **Pause**, or press P or Escape. Use
   the arrow keys Up/Down or Tab to select **Resume** or **Restart** and
   Enter or Space to confirm. P or Escape resumes immediately.
 - Switching windows pauses play and clears held keys. A menu stays open
@@ -65,11 +69,14 @@ coordinates through letterboxing. Only winit dispatches input.
 
 | Adapter | How it draws a panel |
 | --- | --- |
+| [Raw (default)](src/ui/raw.rs) | Hand-written Rust fills rectangles and bitmap glyphs in a reusable RGBA buffer. The shared wgpu pass draws the panel. |
 | [GPUI](src/ui/gpui.rs) | Headless GPUI layout with bitmap labels. The adapter fills the solid quads from GPUI's `test-support` API into the panel. This experimental dependency may need changes on GPUI upgrades. |
 | [egui](src/ui/egui.rs) | egui widgets rasterized by `dream-soft-render` 2, using its bundled egui 0.37 API. |
 | [Slint](src/ui/slint.rs) | Declarative components on a [MinimalSoftwareWindow](https://docs.slint.dev/latest/docs/rust/slint/platform/software_renderer/struct.MinimalSoftwareWindow). See [Slint licensing](https://slint.dev/pricing) before distribution. |
 | [Iced](src/ui/iced.rs) | Iced widgets, a retained layout cache and the tiny-skia renderer. The panel's BGRA channels are swapped on updates. |
 
+Compare `raw` with a toolkit to measure the cost of drawing equivalent
+controls. Compare `raw` with `none` to measure the cost of adding the overlay.
 These measurements cover the specific offscreen adapters. Fonts, layout
 engines and rasterizers differ. The native GPU backends and event loops of
 the UI frameworks are outside this comparison.
@@ -82,7 +89,7 @@ in different orders.
 
 ```sh
 cargo build --release --locked -p bellwake-desktop --all-features
-for ui in none gpui egui slint iced; do
+for ui in none raw gpui egui slint iced; do
   cargo run --release --locked -p bellwake-desktop --all-features -- --ui "$ui" --bench 480
 done
 ```

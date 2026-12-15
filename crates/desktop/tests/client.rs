@@ -168,10 +168,43 @@ fn the_pointer_can_clear_all_four_gaps_and_restart_without_a_keyboard() {
 }
 
 #[test]
-fn benchmark_accepts_an_explicit_raw_baseline_and_rejects_invalid_ui_selections() {
+fn raw_is_the_default_for_play_and_benchmarks() {
+    use bellwake_desktop::{
+        Client,
+        ui::{Panel, Ui},
+    };
+    assert_eq!(Ui::default(), Ui::Raw);
+    for client in [
+        Client::new(None),
+        Client::from_args(&[]).unwrap(),
+        Client::from_args(&["--ui", "raw"]).unwrap(),
+        Client::from_args(&["--bench", "240"]).unwrap(),
+        Client::from_args(&["--bench", "240", "--ui", "raw"]).unwrap(),
+    ] {
+        assert_eq!(client.ui, Ui::Raw);
+        assert_eq!(
+            client.panel(),
+            Some(Panel::Hud {
+                tenths: 0,
+                hovered: false,
+            })
+        );
+    }
+}
+
+#[test]
+fn explicit_none_disables_the_overlay() {
+    use bellwake_desktop::{Client, ui::Ui};
+    let bare = Client::from_args(&["--ui", "none"]).unwrap();
+    assert_eq!(bare.ui, Ui::None);
+    assert_eq!(bare.panel(), None);
+    assert!(bare.ui.renderer().unwrap().is_none());
+}
+
+#[test]
+fn invalid_ui_selections_are_rejected() {
     use bellwake_desktop::Client;
-    assert!(Client::from_args(&["--ui", "none", "--bench", "240"]).is_ok());
     assert!(Client::from_args(&["--ui", "unknown"]).is_err());
-    assert!(Client::from_args(&["--ui", "none", "--ui", "none"]).is_err());
+    assert!(Client::from_args(&["--ui", "raw", "--ui", "none"]).is_err());
     assert!(Client::from_args(&["--ui"]).is_err());
 }

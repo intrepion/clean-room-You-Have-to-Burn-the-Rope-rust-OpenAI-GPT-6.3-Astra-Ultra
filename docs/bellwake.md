@@ -13,8 +13,9 @@ payoff of waking a sleeping sky whale are original.
   Astro with Rust WebAssembly, Rust on Windows, macOS and Linux, Swift on
   iOS and Kotlin on Android. Use current stable or LTS tools where practical.
 - Present the desktop game in one winit window with raw wgpu in every mode.
-  Keep a bare wgpu baseline. Let GPUI, egui, Slint or Iced draw just the
-  timer and pause menu. Compare the same game frames and UI transitions.
+  Draw the timer and pause menu by default with a hand-written overlay
+  (`--ui raw`). Compare GPUI, egui, Slint and Iced on the same game frames
+  and UI transitions. Keep `--ui none` for the bare wgpu baseline.
 - Play must work without the game server. Discover capabilities in the
   background when configured, through Rust, Axum, ConnectRPC and SQLite.
   Save sync, speedrun leaderboards, multiplayer and voice are future work.

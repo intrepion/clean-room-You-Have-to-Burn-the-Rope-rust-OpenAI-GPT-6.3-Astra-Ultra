@@ -1,9 +1,4 @@
-#![cfg(any(
-    feature = "egui",
-    feature = "iced",
-    feature = "slint",
-    feature = "gpui"
-))]
+#![cfg(feature = "wgpu")]
 
 use bellwake_desktop::{
     Client,
@@ -20,6 +15,7 @@ fn press(client: &mut Client, key: NamedKey) {
 }
 
 const ENABLED: &[&str] = &[
+    "raw",
     #[cfg(feature = "egui")]
     "egui",
     #[cfg(feature = "gpui")]
@@ -31,7 +27,7 @@ const ENABLED: &[&str] = &[
 ];
 
 fn interactive() -> Client {
-    Client::from_args(&["--ui", ENABLED[0]]).unwrap()
+    Client::from_args(&[]).unwrap()
 }
 
 #[test]
@@ -196,10 +192,22 @@ fn pointer_maps_through_letterboxing_and_panel_clicks_never_jump() {
 }
 
 #[test]
+fn none_leaves_the_pause_button_area_available_for_gameplay() {
+    let mut client = Client::from_args(&["--ui", "none"]).unwrap();
+    let start = client.game.position();
+    press(&mut client, NamedKey::Escape);
+    client.press_at(Some((188., 38.)));
+    client.advance(16_667);
+    assert!(client.playing());
+    assert!(client.game.position().1 < start.1);
+    assert_eq!(client.panel(), None);
+}
+
+#[test]
 fn ui_benchmarks_exercise_both_choices_without_changing_the_game_replay() {
     let start = Instant::now();
     for &name in ENABLED {
-        let mut baseline = Client::from_args(&["--bench", "240"]).unwrap();
+        let mut baseline = Client::from_args(&["--bench", "240", "--ui", "none"]).unwrap();
         let mut client = Client::from_args(&["--bench", "240", "--ui", name]).unwrap();
         let mut menu = vec![];
         for frame in 0..270 {
@@ -225,7 +233,7 @@ fn ui_benchmarks_exercise_both_choices_without_changing_the_game_replay() {
 
 #[test]
 fn title_and_timer_agree_on_the_tenth_when_the_bell_rings() {
-    let mut client = Client::from_args(&["--ui", ENABLED[0], "--bench", "180"]).unwrap();
+    let mut client = Client::from_args(&["--bench", "180"]).unwrap();
     let start = Instant::now();
     for frame in 0..210 {
         client.begin_frame(start + Duration::from_millis(frame * 16));

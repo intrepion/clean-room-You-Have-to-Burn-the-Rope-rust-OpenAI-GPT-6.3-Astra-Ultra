@@ -45,12 +45,13 @@ Run the Cargo commands from the repository root.
 | [iOS with Swift and Metal](ios/README.md) | On an Apple silicon Mac run `ios/prepare.sh` and open the generated Xcode project |
 | [Android with Kotlin](android/README.md) | Install the SDK, NDK and Rust targets, then run `./gradlew assembleDebug` in `android/` |
 
-Every desktop mode uses raw wgpu for gameplay. The default build has no
-overlay. With `--all-features`, use `--ui gpui`, `--ui egui`, `--ui slint`
-or `--ui iced` to draw the timer and pause menu. Press P or Escape to pause
-and resume. Use `--ui none` for the bare wgpu baseline.
+Every desktop mode uses wgpu for gameplay. The default (`--ui raw`) draws
+the timer and pause menu without a UI framework. Press P or Escape to
+pause and resume. Use `--ui none` to play without an overlay. With
+`--all-features`, choose `--ui gpui`, `--ui egui`, `--ui slint` or `--ui iced`
+to draw the same controls with a framework.
 
-To [compare all five modes](crates/desktop/README.md#comparing-presentation-costs),
+To [compare all six modes](crates/desktop/README.md#comparing-presentation-costs),
 append `--bench 480` to the selected mode and repeat with the same window size.
 
 ```sh

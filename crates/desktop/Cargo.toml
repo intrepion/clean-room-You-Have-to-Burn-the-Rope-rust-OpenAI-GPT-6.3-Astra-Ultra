@@ -11,7 +11,7 @@ ureq = { version = "3.6", default-features = false, features = ["rustls", "json"
 serde_json = "1"
 bellwake-game.workspace = true
 gpui = { version = "0.3", default-features = false, features = ["test-support"], optional = true }
-font8x8 = { version = "0.3", optional = true }
+font8x8 = "0.3"
 dream-soft-render = { version = "2", features = ["egui"], optional = true }
 slint = { version = "~1.19.1", default-features = false, features = ["std", "compat-1-18", "renderer-software"], optional = true }
 iced_runtime = { version = "0.14", optional = true }
@@ -25,7 +25,7 @@ winit = { version = "0.30", optional = true }
 [features]
 default = ["wgpu"]
 wgpu = ["dep:wgpu", "dep:winit", "dep:pollster"]
-gpui = ["wgpu", "dep:gpui", "dep:font8x8"]
+gpui = ["wgpu", "dep:gpui"]
 egui = ["wgpu", "dep:dream-soft-render"]
 slint = ["wgpu", "dep:slint"]
 iced = ["wgpu", "dep:iced_runtime", "dep:iced_widget", "dep:iced_renderer", "dep:tiny-skia"]
