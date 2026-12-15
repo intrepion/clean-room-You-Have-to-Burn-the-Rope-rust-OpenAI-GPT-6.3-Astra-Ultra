@@ -10,9 +10,14 @@ cpu-time = "1"
 ureq = { version = "3.6", default-features = false, features = ["rustls", "json"] }
 serde_json = "1"
 bellwake-game.workspace = true
-gpui = { version = "0.3", optional = true }
-gpui_platform = { version = "0.3", features = ["wayland", "x11", "runtime_shaders", "font-kit"], optional = true }
-image = { version = "0.25", default-features = false, optional = true }
+gpui = { version = "0.3", default-features = false, features = ["test-support"], optional = true }
+font8x8 = { version = "0.3", optional = true }
+dream-soft-render = { version = "2", features = ["egui"], optional = true }
+slint = { version = "~1.19.1", default-features = false, features = ["std", "compat-1-18", "renderer-software"], optional = true }
+iced_runtime = { version = "0.14", optional = true }
+iced_widget = { version = "0.14.2", optional = true }
+iced_renderer = { version = "0.14", features = ["tiny-skia", "fira-sans", "wayland", "x11"], optional = true }
+tiny-skia = { version = "0.11", default-features = false, features = ["std"], optional = true }
 pollster = { version = "1", optional = true }
 wgpu = { version = "31", optional = true }
 winit = { version = "0.30", optional = true }
@@ -20,11 +25,14 @@ winit = { version = "0.30", optional = true }
 [features]
 default = ["wgpu"]
 wgpu = ["dep:wgpu", "dep:winit", "dep:pollster"]
-gpui = ["dep:gpui", "dep:gpui_platform", "dep:image"]
+gpui = ["wgpu", "dep:gpui", "dep:font8x8"]
+egui = ["wgpu", "dep:dream-soft-render"]
+slint = ["wgpu", "dep:slint"]
+iced = ["wgpu", "dep:iced_runtime", "dep:iced_widget", "dep:iced_renderer", "dep:tiny-skia"]
 
 [[bin]]
 name = "bellwake"
-path = "src/winit.rs"
+path = "src/main.rs"
 required-features = ["wgpu"]
 
 [[bin]]

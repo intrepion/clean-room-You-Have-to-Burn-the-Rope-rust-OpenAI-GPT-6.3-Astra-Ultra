@@ -1,52 +1,93 @@
 # Bellwake desktop
 
-Build from the repository root with stable Rust and a native compiler toolchain.
-The default window uses winit and raw wgpu. GPUI is a separate executable
-with its own platform renderer. Both use the same Rust game and controls.
+Every mode runs the same game in one winit window. Raw wgpu presents the game
+and draws any selected UI on top. Build from the repository root with stable
+Rust and a native compiler toolchain.
 
 ```sh
 cargo run --release -p bellwake-desktop
-cargo run --release -p bellwake-desktop --no-default-features --features gpui --bin bellwake-gpui
+cargo run --release -p bellwake-desktop --features gpui -- --ui gpui
+cargo run --release -p bellwake-desktop --features egui -- --ui egui
+cargo run --release -p bellwake-desktop --features slint -- --ui slint
+cargo run --release -p bellwake-desktop --features iced -- --ui iced
 ```
 
-Move with A/D or Left/Right. Jump with Space, W or Up. Press R to restart.
-For one-pointer play, press the left or right third of the window to jump
-and keep holding to steer. Release on landing, then press again. Tap the
-middle third to jump straight up and tap anywhere after finishing to restart.
-The winit client handles native touch. GPUI uses primary mouse events,
-including taps translated to mouse events by the OS.
+The default build leaves out all four UI dependencies. Use `--all-features`
+to build them together and switch with `--ui none|gpui|egui|slint|iced`.
+The old `--features gpui --bin bellwake-gpui` command launches the shared
+client with GPUI selected.
 
-The window title shows run time and service status. Switching windows pauses
-play and clears held keys. Set `BELLWAKE_SERVER` to the HTTP(S) server base URL
-for a single background capability check at startup. An absent or unreachable
-server leaves the game playable offline.
+On Linux use a Wayland or X11 desktop, Vulkan or OpenGL drivers and system
+fonts. See the [native workflow](../../.github/workflows/native.yml) for
+Ubuntu build packages. Use Xcode on macOS or MSVC Build Tools with the
+Windows SDK on Windows.
 
-On Linux use a Wayland or X11 desktop and Vulkan or OpenGL drivers. GPUI
-also needs the development libraries for fontconfig, X11, XCB, Wayland,
-and xkbcommon including its X11 bindings. Use Xcode on macOS or MSVC Build
-Tools with the Windows SDK on Windows. The optional GPUI build compiles
-Metal shaders at runtime on macOS.
+The timer and menu panels below are actual adapter output. From left to
+right they show egui, GPUI, Iced and Slint on Linux.
+
+![Timer and pause menu panels for egui, GPUI, Iced and Slint](../../docs/desktop-ui.png)
+
+## Controls
+
+- Move with A/D or Left/Right. Jump with Space, W or Up. Press R to restart.
+- For one-pointer play, press the left or right third of the game to jump
+  and keep holding to steer. Release on landing, then press again. The
+  middle third jumps straight up. Tap the game after finishing to restart.
+- With a UI selected, click or tap **Pause**, or press P or Escape. Use
+  the arrow keys Up/Down or Tab to select **Resume** or **Restart** and
+  Enter or Space to confirm. P or Escape resumes immediately.
+- Switching windows pauses play and clears held keys. A menu stays open
+  when you return. The window title shows the run time and service status.
+
+Set `BELLWAKE_SERVER` to the HTTP(S) server base URL for one background
+capability check at startup. The game works offline.
+
+## Where the work happens
+
+[Client](src/lib.rs) handles controls, clocks, menu selection and replay.
+[Screen::draw](src/winit.rs) uploads the shared 480×270 game image into a
+persistent texture. The [shader](src/pixels.wgsl) draws that texture with
+nearest-neighbor sampling. All modes use this path.
+
+A [PanelRenderer](src/ui/mod.rs) receives only timer and selection state.
+It returns a 224×44 timer panel or a 320×216 menu in RGBA. wgpu updates
+the corresponding texture when that state changes, normally ten times per
+simulated second during a run. It draws the cached panel with one additional
+triangle in the same render pass. The viewport also maps mouse and touch
+coordinates through letterboxing. Only winit dispatches input.
+
+| Adapter | How it draws a panel |
+| --- | --- |
+| [GPUI](src/ui/gpui.rs) | Headless GPUI layout with bitmap labels. The adapter fills the solid quads from GPUI's `test-support` API into the panel. This experimental dependency may need changes on GPUI upgrades. |
+| [egui](src/ui/egui.rs) | egui widgets rasterized by `dream-soft-render` 2, using its bundled egui 0.37 API. |
+| [Slint](src/ui/slint.rs) | Declarative components on a [MinimalSoftwareWindow](https://docs.slint.dev/latest/docs/rust/slint/platform/software_renderer/struct.MinimalSoftwareWindow). See [Slint licensing](https://slint.dev/pricing) before distribution. |
+| [Iced](src/ui/iced.rs) | Iced widgets, a retained layout cache and the tiny-skia renderer. The panel's BGRA channels are swapped on updates. |
+
+These measurements cover the specific offscreen adapters. Fonts, layout
+engines and rasterizers differ. The native GPU backends and event loops of
+the UI frameworks are outside this comparison.
 
 ## Comparing presentation costs
 
-Run each command separately on a visible display at the same window size,
-refresh rate and power settings. Let builds and other heavy jobs finish
-before recording results. Repeat and alternate the order across runs.
+Build once, then run on a visible display at the same window size, refresh
+rate and power settings. Let builds finish before recording results. Repeat
+in different orders.
 
 ```sh
-cargo build --release -p bellwake-desktop --all-features --bins
-cargo run --release -p bellwake-desktop --all-features --bin bellwake -- --bench 1200
-cargo run --release -p bellwake-desktop --all-features --bin bellwake-gpui -- --bench 1200
+cargo build --release --locked -p bellwake-desktop --all-features
+for ui in none gpui egui slint iced; do
+  cargo run --release --locked -p bellwake-desktop --all-features -- --ui "$ui" --bench 480
+done
 ```
 
-Each executable discards 30 warm-up frames, then plays the same 240-tick
-input sequence on a loop, one simulated tick per frame. Keyboard and server
-input are disabled for the replay. After the requested number of intervals
-it exits and prints the median and 95th percentile of time between frame
-callbacks in milliseconds, plus whole-process CPU milliseconds per frame.
+Each run discards 30 warmup frames and plays the same 240-tick replay in a
+loop with one simulated tick per frame. Live input and server discovery are
+disabled. After bell contact the UI benchmark shows Resume on ticks 180–209
+and Restart on ticks 210–238. The simulation continues under this scripted
+menu. Tick 239 resets the run. In interactive play, pausing freezes the run.
 
-Frame intervals include display pacing and scheduling. They measure neither
-GPU execution time nor input latency. The raw wgpu path reuses a texture
-and draws one triangle with nearest-neighbor sampling. GPUI receives a new
-BGRA image per frame and manages scaling and its sprite atlas. The comparison
-includes those differences in how each window presents the same pixels.
+The report includes median and p95 intervals between frame callbacks,
+whole-process CPU milliseconds per frame, the number of measured panel
+updates and mean wall time per panel paint in microseconds. Paint time
+excludes uploading and presenting the texture. The frame intervals include
+display pacing and scheduling. See [local results](../../docs/performance.md#desktop-presentation).

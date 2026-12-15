@@ -163,3 +163,12 @@ fn the_pointer_can_clear_all_four_gaps_and_restart_without_a_keyboard() {
     client.advance(16_667);
     assert_eq!(client.game.ticks(), 0);
 }
+
+#[test]
+fn benchmark_accepts_an_explicit_raw_baseline_and_rejects_invalid_ui_selections() {
+    use bellwake_desktop::Client;
+    assert!(Client::from_args(&["--ui", "none", "--bench", "240"]).is_ok());
+    assert!(Client::from_args(&["--ui", "unknown"]).is_err());
+    assert!(Client::from_args(&["--ui", "none", "--ui", "none"]).is_err());
+    assert!(Client::from_args(&["--ui"]).is_err());
+}

@@ -1,6 +1,13 @@
-use bellwake_desktop::Client;
+use crate::{
+    Client,
+    ui::{Panel, PanelRenderer, Ui, Viewport},
+};
 use bellwake_game::{HEIGHT, WIDTH};
-use std::{error::Error, sync::Arc, time::Instant};
+use std::{
+    error::Error,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use winit::{
     application::ApplicationHandler,
     dpi::{LogicalSize, PhysicalSize},
@@ -15,15 +22,15 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 struct App {
     client: Client,
     screen: Option<Screen>,
-    cursor_x: f32,
+    cursor: Option<(f32, f32)>,
     failure: Option<Box<dyn Error>>,
 }
 
-fn main() -> Result<()> {
+pub fn run(default_ui: Ui) -> Result<()> {
     let mut app = App {
-        client: Client::launch()?,
+        client: Client::launch(default_ui)?,
         screen: None,
-        cursor_x: 0.5,
+        cursor: None,
         failure: None,
     };
     EventLoop::new()?.run_app(&mut app)?;
@@ -35,7 +42,7 @@ impl ApplicationHandler for App {
         if self.screen.is_some() {
             return;
         }
-        match pollster::block_on(Screen::new(events)) {
+        match pollster::block_on(Screen::new(events, self.client.ui)) {
             Ok(screen) => {
                 screen.window.request_redraw();
                 self.screen = Some(screen);
@@ -57,19 +64,32 @@ impl ApplicationHandler for App {
                 self.client.focus(active);
                 screen.window.request_redraw();
             }
-            WindowEvent::KeyboardInput { event, .. } if self.client.active() => {
+            WindowEvent::KeyboardInput { event, .. } if self.client.active() && !event.repeat => {
                 let key = match event.logical_key.as_ref() {
                     Key::Named(NamedKey::ArrowLeft) => "left",
                     Key::Named(NamedKey::ArrowRight) => "right",
                     Key::Named(NamedKey::ArrowUp) => "up",
                     Key::Named(NamedKey::Space) => "space",
+                    Key::Named(NamedKey::ArrowDown) => "down",
+                    Key::Named(NamedKey::Escape) => "escape",
+                    Key::Named(NamedKey::Enter) => "enter",
+                    Key::Named(NamedKey::Tab) => "tab",
                     Key::Character(ch) => ch,
                     _ => return,
                 };
-                self.client.controls.key(key, event.state.is_pressed());
+                self.client.key(key, event.state.is_pressed());
+                screen.window.request_redraw();
             }
             WindowEvent::CursorMoved { position, .. } => {
-                self.cursor_x = position.x as f32 / screen.config.width.max(1) as f32;
+                self.cursor = Some((position.x as f32, position.y as f32));
+                self.client
+                    .hover(self.cursor.and_then(|(x, y)| screen.viewport().point(x, y)));
+                screen.window.request_redraw();
+            }
+            WindowEvent::CursorLeft { .. } => {
+                self.cursor = None;
+                self.client.hover(None);
+                screen.window.request_redraw();
             }
             WindowEvent::MouseInput {
                 button: MouseButton::Left,
@@ -77,15 +97,22 @@ impl ApplicationHandler for App {
                 ..
             } => {
                 if state.is_pressed() {
-                    self.client.press(self.cursor_x);
+                    self.client
+                        .press_at(self.cursor.and_then(|(x, y)| screen.viewport().point(x, y)));
+                    screen.window.request_redraw();
                 } else {
                     self.client.release();
                 }
             }
             WindowEvent::Touch(touch) => match touch.phase {
-                TouchPhase::Started => self
-                    .client
-                    .press(touch.location.x as f32 / screen.config.width.max(1) as f32),
+                TouchPhase::Started => {
+                    self.client.press_at(
+                        screen
+                            .viewport()
+                            .point(touch.location.x as f32, touch.location.y as f32),
+                    );
+                    screen.window.request_redraw();
+                }
                 TouchPhase::Ended | TouchPhase::Cancelled => self.client.release(),
                 TouchPhase::Moved => {}
             },
@@ -93,7 +120,10 @@ impl ApplicationHandler for App {
             WindowEvent::Occluded(false) => screen.window.request_redraw(),
             WindowEvent::RedrawRequested => match screen.draw(&mut self.client) {
                 Ok(Some(report)) => {
-                    println!("wgpu {report}");
+                    println!(
+                        "wgpu ui={} {report}",
+                        format!("{:?}", self.client.ui).to_lowercase()
+                    );
                     events.exit();
                 }
                 Ok(None) => {}
@@ -114,13 +144,13 @@ struct Screen {
     config: wgpu::SurfaceConfiguration,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    texture: wgpu::Texture,
     pipeline: wgpu::RenderPipeline,
-    bindings: wgpu::BindGroup,
+    game: Layer,
+    overlay: Option<Overlay>,
 }
 
 impl Screen {
-    async fn new(events: &ActiveEventLoop) -> Result<Self> {
+    async fn new(events: &ActiveEventLoop, ui: Ui) -> Result<Self> {
         let attrs = Window::default_attributes()
             .with_title("Bellwake")
             .with_inner_size(LogicalSize::new((WIDTH * 2) as u32, (HEIGHT * 2) as u32));
@@ -144,25 +174,6 @@ impl Screen {
         config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(&device, &config);
 
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("Bellwake frame"),
-            size: wgpu::Extent3d {
-                width: WIDTH as u32,
-                height: HEIGHT as u32,
-                depth_or_array_layers: 1,
-            },
-            format: if config.format.has_srgb_suffix() {
-                wgpu::TextureFormat::Rgba8UnormSrgb
-            } else {
-                wgpu::TextureFormat::Rgba8Unorm
-            },
-            dimension: wgpu::TextureDimension::D2,
-            usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
-            mip_level_count: 1,
-            sample_count: 1,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
         let shader = device.create_shader_module(wgpu::include_wgsl!("pixels.wgsl"));
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Scale pixel art"),
@@ -185,15 +196,15 @@ impl Screen {
             multiview_mask: None,
             cache: None,
         });
-        let bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &pipeline.get_bind_group_layout(0),
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(
-                    &texture.create_view(&Default::default()),
-                ),
-            }],
+        let layer = |label, size| Layer::new(&device, &pipeline, config.format, label, size);
+        let game = layer("Bellwake frame", (WIDTH, HEIGHT));
+        let overlay = ui.renderer()?.map(|renderer| Overlay {
+            renderer,
+            hud: layer("HUD", Panel::HUD_SIZE),
+            menu: layer("Pause menu", Panel::MENU_SIZE),
+            cached: None,
+            updates: 0,
+            painting: Duration::ZERO,
         });
         Ok(Self {
             window,
@@ -202,10 +213,14 @@ impl Screen {
             config,
             device,
             queue,
-            texture,
             pipeline,
-            bindings,
+            game,
+            overlay,
         })
+    }
+
+    fn viewport(&self) -> Viewport {
+        Viewport::fit(self.config.width, self.config.height)
     }
 
     fn resize(&mut self, size: PhysicalSize<u32>) {
@@ -243,20 +258,29 @@ impl Screen {
         };
         let now = Instant::now();
         if let Some(report) = client.begin_frame(now) {
-            return Ok(Some(report));
+            let (updates, elapsed) = self
+                .overlay
+                .as_ref()
+                .map_or((0, Duration::ZERO), |ui| (ui.updates, ui.painting));
+            let avg = elapsed.as_secs_f64() * 1e6 / updates.max(1) as f64;
+            return Ok(Some(format!(
+                "{report} ui_updates={updates} mean_ui_paint_us={avg:.2}"
+            )));
         }
         if let Some(title) = client.updated_title(now) {
             self.window.set_title(&title);
         }
-        self.queue.write_texture(
-            self.texture.as_image_copy(),
-            client.game.frame(),
-            wgpu::TexelCopyBufferLayout {
-                bytes_per_row: Some((WIDTH * 4) as u32),
-                ..Default::default()
-            },
-            self.texture.size(),
-        );
+        self.game.upload(&self.queue, client.game.frame());
+        let viewport = self.viewport();
+        let overlay = if let (Some(ui), Some(panel)) = (&mut self.overlay, client.panel()) {
+            let measured = client.benchmark.as_ref().is_some_and(|b| b.cpu.is_some());
+            Some((
+                ui.prepare(&self.queue, panel, measured)?,
+                viewport.panel(panel),
+            ))
+        } else {
+            None
+        };
         let mut encoder = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -271,30 +295,113 @@ impl Screen {
                 })],
                 ..Default::default()
             });
-            let (w, h) = (self.config.width as f32, self.config.height as f32);
-            let scale = (w / WIDTH as f32).min(h / HEIGHT as f32);
-            let width = (WIDTH as f32 * scale).round().max(1.);
-            let height = (HEIGHT as f32 * scale).round().max(1.);
-            pass.set_viewport(
-                ((w - width) / 2.).floor(),
-                ((h - height) / 2.).floor(),
-                width,
-                height,
-                0.,
-                1.,
-            );
             pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &self.bindings, &[]);
-            pass.draw(0..3, 0..1);
+            self.game.draw(&mut pass, viewport);
+            if let Some((layer, rect)) = overlay {
+                layer.draw(&mut pass, rect);
+            }
         }
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         self.queue.present(frame);
         if reconfigure {
             self.resize(self.window.inner_size());
-        } else if client.active() {
+        } else if client.playing() {
             self.window.request_redraw();
         }
         Ok(None)
+    }
+}
+
+struct Layer {
+    texture: wgpu::Texture,
+    bindings: wgpu::BindGroup,
+}
+
+impl Layer {
+    fn new(
+        device: &wgpu::Device,
+        pipeline: &wgpu::RenderPipeline,
+        format: wgpu::TextureFormat,
+        label: &str,
+        (width, height): (usize, usize),
+    ) -> Self {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: width as u32,
+                height: height as u32,
+                depth_or_array_layers: 1,
+            },
+            format: if format.has_srgb_suffix() {
+                wgpu::TextureFormat::Rgba8UnormSrgb
+            } else {
+                wgpu::TextureFormat::Rgba8Unorm
+            },
+            dimension: wgpu::TextureDimension::D2,
+            usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
+            mip_level_count: 1,
+            sample_count: 1,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(
+                    &texture.create_view(&Default::default()),
+                ),
+            }],
+        });
+        Self { texture, bindings }
+    }
+
+    fn upload(&self, queue: &wgpu::Queue, pixels: &[u8]) {
+        queue.write_texture(
+            self.texture.as_image_copy(),
+            pixels,
+            wgpu::TexelCopyBufferLayout {
+                bytes_per_row: Some(self.texture.width() * 4),
+                ..Default::default()
+            },
+            self.texture.size(),
+        );
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>, rect: Viewport) {
+        pass.set_viewport(rect.x, rect.y, rect.width, rect.height, 0., 1.);
+        pass.set_bind_group(0, &self.bindings, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+struct Overlay {
+    renderer: Box<dyn PanelRenderer>,
+    hud: Layer,
+    menu: Layer,
+    cached: Option<Panel>,
+    updates: usize,
+    painting: Duration,
+}
+
+impl Overlay {
+    fn prepare(&mut self, queue: &wgpu::Queue, panel: Panel, measured: bool) -> Result<&Layer> {
+        let layer = match panel {
+            Panel::Hud { .. } => &self.hud,
+            Panel::Menu { .. } => &self.menu,
+        };
+        if self.cached != Some(panel) {
+            let start = measured.then(Instant::now);
+            let pixels = self.renderer.paint(panel)?;
+            if let Some(start) = start {
+                self.painting += start.elapsed();
+                self.updates += 1;
+            }
+            layer.upload(queue, pixels);
+            self.cached = Some(panel);
+        }
+        Ok(layer)
     }
 }

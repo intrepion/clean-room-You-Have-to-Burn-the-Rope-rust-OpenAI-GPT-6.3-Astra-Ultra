@@ -12,8 +12,9 @@ payoff of waking a sleeping sky whale are original.
 - Share a deterministic fixed-step Rust game and pixel renderer across
   Astro with Rust WebAssembly, Rust on Windows, macOS and Linux, Swift on
   iOS and Kotlin on Android. Use current stable or LTS tools where practical.
-- Offer raw wgpu with winit as the default desktop window and a separately
-  playable GPUI alternative. Both receive the same pixels and inputs.
+- Present the desktop game in one winit window with raw wgpu in every mode.
+  Keep a bare wgpu baseline. Let GPUI, egui, Slint or Iced draw just the
+  timer and pause menu. Compare the same game frames and UI transitions.
 - Play must work without the game server. Discover capabilities in the
   background when configured, through Rust, Axum, ConnectRPC and SQLite.
   Save sync, speedrun leaderboards, multiplayer and voice are future work.

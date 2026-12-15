@@ -1,4 +1,10 @@
-//! Shared code for the winit and GPUI windows.
+//! Bellwake desktop controls, timing and optional UI.
+pub mod ui;
+#[cfg(feature = "wgpu")]
+mod winit;
+use ui::{Action, Choice, Panel, Ui};
+#[cfg(feature = "wgpu")]
+pub use winit::run;
 
 use bellwake_game::{Game, JUMP, LEFT, RESTART, RIGHT};
 use cpu_time::ProcessTime;
@@ -57,12 +63,15 @@ impl Controls {
 }
 
 pub struct Client {
+    pub ui: Ui,
     pub game: Game,
     pub controls: Controls,
     online: Arc<AtomicBool>,
     previous: Option<Instant>,
     submicro: Duration,
     active: bool,
+    menu: Option<Choice>,
+    hovered: bool,
     title_at: Option<Instant>,
     benchmark: Option<Benchmark>,
 }
@@ -75,26 +84,51 @@ struct Benchmark {
 }
 
 impl Client {
-    pub fn launch() -> Result<Self, &'static str> {
+    pub fn launch(default_ui: Ui) -> Result<Self, &'static str> {
         let args: Vec<_> = std::env::args().skip(1).collect();
-        Self::from_args(&args.iter().map(String::as_str).collect::<Vec<_>>())
+        Self::parse(
+            &args.iter().map(String::as_str).collect::<Vec<_>>(),
+            default_ui,
+        )
     }
 
     pub fn from_args(args: &[&str]) -> Result<Self, &'static str> {
-        match args {
-            [] => Ok(Self::new(std::env::var("BELLWAKE_SERVER").ok().as_deref())),
-            ["--bench", n] if let Ok(frames @ 1..=1_000_000) = n.parse::<usize>() => {
-                let mut client = Self::new(None);
-                client.benchmark = Some(Benchmark {
-                    warmup: 30,
-                    frames,
-                    cpu: None,
-                    intervals: Vec::with_capacity(frames),
-                });
-                Ok(client)
+        Self::parse(args, Ui::None)
+    }
+
+    fn parse(args: &[&str], default_ui: Ui) -> Result<Self, &'static str> {
+        let mut ui = None;
+        let mut benchmark = None;
+        for pair in args.chunks(2) {
+            match pair {
+                ["--ui", name] if ui.is_none() => ui = Some(Ui::parse(name)?),
+                ["--bench", n]
+                    if benchmark.is_none()
+                        && let Ok(frames @ 1..=1_000_000) = n.parse::<usize>() =>
+                {
+                    benchmark = Some(Benchmark {
+                        warmup: 30,
+                        frames,
+                        cpu: None,
+                        intervals: Vec::with_capacity(frames),
+                    });
+                }
+                _ => {
+                    return Err(
+                        "Usage: bellwake [--ui none|gpui|egui|slint|iced] [--bench FRAMES (1 through 1000000)]",
+                    );
+                }
             }
-            _ => Err("Expected no arguments or --bench FRAMES (1 through 1000000)"),
         }
+        let server = if benchmark.is_none() {
+            std::env::var("BELLWAKE_SERVER").ok()
+        } else {
+            None
+        };
+        let mut client = Self::new(server.as_deref());
+        client.ui = ui.unwrap_or(default_ui);
+        client.benchmark = benchmark;
+        Ok(client)
     }
 
     pub fn new(server: Option<&str>) -> Self {
@@ -128,6 +162,7 @@ impl Client {
             });
         }
         Self {
+            ui: Ui::None,
             game: Game::new(),
             controls: Controls::default(),
             online,
@@ -135,6 +170,8 @@ impl Client {
             submicro: Duration::ZERO,
             benchmark: None,
             active: true,
+            menu: None,
+            hovered: false,
             title_at: None,
         }
     }
@@ -142,17 +179,118 @@ impl Client {
     pub fn focus(&mut self, active: bool) {
         if self.benchmark.is_none() && self.active != active {
             self.active = active;
-            self.previous = None;
-            self.title_at = None;
-            self.controls.clear();
+            self.reset_input();
+        }
+    }
+
+    fn reset_input(&mut self) {
+        self.previous = None;
+        self.title_at = None;
+        self.hovered = false;
+        self.controls.clear();
+        self.game.pause();
+    }
+
+    pub fn playing(&self) -> bool {
+        self.active && self.menu.is_none()
+    }
+
+    pub fn panel(&self) -> Option<Panel> {
+        if self.ui == Ui::None {
+            return None;
+        }
+        let tenths = self.game.ticks() / 6;
+        // Exercise the menu after the bell on each replay. The benchmark
+        // keeps advancing exactly the same simulation underneath every UI.
+        let selection =
+            self.benchmark
+                .as_ref()
+                .map_or(self.menu, |bench| match bench.intervals.len() % 240 {
+                    180..=209 => Some(Choice::Resume),
+                    210..=238 => Some(Choice::Restart),
+                    _ => None,
+                });
+        Some(match selection {
+            Some(selected) => Panel::Menu { tenths, selected },
+            None => Panel::Hud {
+                tenths,
+                hovered: self.hovered,
+            },
+        })
+    }
+
+    fn pause(&mut self) {
+        self.menu = Some(Choice::Resume);
+        self.reset_input();
+    }
+
+    fn activate(&mut self, choice: Choice) {
+        self.menu = None;
+        self.reset_input();
+        if choice == Choice::Restart {
+            self.game.advance(0, RESTART);
             self.game.pause();
+            self.submicro = Duration::ZERO;
+        }
+    }
+
+    /// Key transitions only. The window filters keyboard auto-repeat.
+    pub fn key(&mut self, key: &str, down: bool) {
+        if !self.active || self.benchmark.is_some() {
+            return;
+        }
+        if let Some(selected) = self.menu {
+            if down {
+                match key {
+                    "escape" | "p" | "P" => self.activate(Choice::Resume),
+                    "r" | "R" => self.activate(Choice::Restart),
+                    "enter" | "space" => self.activate(selected),
+                    "down" | "up" | "tab" => {
+                        self.menu = Some(match selected {
+                            Choice::Resume => Choice::Restart,
+                            Choice::Restart => Choice::Resume,
+                        })
+                    }
+                    _ => {}
+                }
+            }
+        } else if self.ui != Ui::None && down && matches!(key, "escape" | "p" | "P") {
+            self.pause();
+        } else {
+            self.controls.key(key, down);
+        }
+    }
+
+    pub fn hover(&mut self, point: Option<(f32, f32)>) {
+        if !self.active || self.benchmark.is_some() {
+            return;
+        }
+        let hit = self
+            .panel()
+            .and_then(|panel| point.and_then(|p| panel.hit(p)));
+        self.hovered = matches!(hit, Some(Action::Pause));
+        if let Some(Action::Select(choice)) = hit {
+            self.menu = Some(choice);
+        }
+    }
+
+    pub fn press_at(&mut self, point: Option<(f32, f32)>) {
+        let Some(point) = point else { return };
+        if !self.active || self.benchmark.is_some() {
+            return;
+        }
+        match self.panel().and_then(|panel| panel.hit(point)) {
+            Some(Action::Background) => {}
+            Some(Action::Pause) => self.pause(),
+            Some(Action::Select(choice)) => self.activate(choice),
+            None => self.press(point.0 / (bellwake_game::WIDTH * 2) as f32),
         }
     }
 
     /// Single-touch alternative to steering with two held keys. The outer
     /// thirds jump and steer while held. The center jumps vertically.
     pub fn press(&mut self, fraction: f32) {
-        if !self.active || self.benchmark.is_some() {
+        if !self.playing() || self.benchmark.is_some() {
             return;
         }
         if self.game.won() {
@@ -178,12 +316,14 @@ impl Client {
     }
 
     pub fn advance(&mut self, elapsed_us: u32) {
-        self.game.advance(elapsed_us, self.controls.sample());
+        if self.playing() {
+            self.game.advance(elapsed_us, self.controls.sample());
+        }
     }
 
     /// A completed benchmark returns its report instead of preparing another frame.
     pub fn begin_frame(&mut self, now: Instant) -> Option<String> {
-        if !self.active {
+        if !self.playing() {
             return None;
         }
         let delta = self
@@ -207,7 +347,7 @@ impl Client {
         } else {
             "Offline"
         };
-        let state = if self.active { status } else { "Paused" };
+        let state = if self.playing() { status } else { "Paused" };
         format!(
             "Bellwake  |  {state}  |  {:.1}s  |  A/D move   Space jump   R restart",
             self.game.ticks() as f64 / 60.0

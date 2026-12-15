@@ -39,7 +39,7 @@ build or dev launch. Restart the dev command after Rust changes.
 | Platform | Start here |
 | --- | --- |
 | [Windows, macOS, Linux](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop` |
-| [Alternative GPUI window](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop --no-default-features --features gpui --bin bellwake-gpui` |
+| [wgpu with GPUI, egui, Slint or Iced](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop --all-features -- --ui gpui` |
 | [iOS with Swift and Metal](ios/README.md) | On an Apple silicon Mac run `ios/prepare.sh` and open the generated Xcode project |
 | [Android with Kotlin](android/README.md) | Install the SDK, NDK and Rust targets, then run `./gradlew assembleDebug` in `android/` |
 
@@ -64,14 +64,14 @@ npm test
 npm run bench
 ```
 
-The full workspace build includes both desktop stacks and needs their
+The full workspace build includes every desktop UI and needs the
 [platform prerequisites](crates/desktop/README.md). For a lightweight
 gameplay check use `cargo test -p bellwake-game`. Browser tests can use
 `CHROMIUM` to select an existing executable. See the platform guides for
 Swift and Kotlin host checks.
 
 [Performance results and benchmark recipes](docs/performance.md) cover
-native and Wasm frames, both desktop windows, Connect dispatch and two
+native and Wasm frames, desktop UI modes, Connect dispatch and two
 storage engines. The [release scope](docs/bellwake.md),
 [glossary](GLOSSARY.md) and [decisions](docs/adr/) describe the game and
 architecture.

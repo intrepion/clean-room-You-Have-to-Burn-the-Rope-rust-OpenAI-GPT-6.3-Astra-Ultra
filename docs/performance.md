@@ -39,24 +39,42 @@ default command again to restore the normal web artifact.
 
 ## Desktop presentation
 
-Follow the [desktop commands](../crates/desktop/README.md#comparing-presentation-costs)
-with `--bench 480` on both release executables. The same replay feeds
-each renderer. Timings below are in milliseconds, in execution order,
-on Wayland with 30 warmup frames per run.
+Run the [desktop comparison](../crates/desktop/README.md#comparing-presentation-costs)
+with `--bench 480` on Wayland. All five modes share one release build, winit
+window and wgpu render pass. Each run discards 30 warmup frames. The four
+UI modes each repainted 60 panels over 480 measured frames. The tests check
+the underlying gameplay pixels against the bare mode throughout the replay.
 
-| Window | Median interval | p95 interval | Process CPU per frame |
-| --- | ---: | ---: | ---: |
-| winit + wgpu | 8.367 | 11.897 | 1.158 |
-| GPUI | 8.366 | 11.795 | 1.691 |
-| GPUI | 8.409 | 12.130 | 1.709 |
-| winit + wgpu | 8.396 | 11.853 | 1.180 |
+Each column below is the median of three runs with the order varied between
+passes. Intervals and process CPU are in milliseconds per frame. The last
+column measures microseconds per changed panel, before upload.
 
-Both windows were display paced. The wgpu client used less process CPU here,
-so it remains the default. Compare at the same window size and display
-refresh rate. Measurements include driver and scheduler effects. They do
-not measure input latency, GPU time or frame pacing on another OS. To try
-another desktop library, drive the shared `Client::begin_frame` loop and
-present `Game::frame()` once per callback.
+| wgpu mode | Median interval | p95 interval | Process CPU | Mean paint (μs) |
+| --- | ---: | ---: | ---: | ---: |
+| Bare | 8.355 | 11.127 | 1.028 | — |
+| GPUI | 8.362 | 11.247 | 1.206 | 229.75 |
+| egui | 8.370 | 11.710 | 1.266 | 437.11 |
+| Slint | 8.346 | 11.078 | 1.095 | 286.48 |
+| Iced | 8.366 | 11.537 | 1.212 | 433.12 |
+
+All five p95 intervals were under 16.67 ms here. Differences in median
+frame interval were under 0.03 ms and process CPU ranges overlapped. For
+example, bare wgpu ranged from 0.991 to 1.213 ms and wgpu with GPUI from
+1.132 to 1.220 ms. Recheck on the target device before choosing an adapter.
+The measurements include scheduling and display pacing. They exclude
+startup and do not measure GPU execution time or input latency.
+
+### Previous GPUI window
+
+For context, we also rebuilt the separate GPUI executable from `2c26bbe`
+and interleaved three 480-frame runs on the same display. It presented
+the entire game through a new GPUI image each frame. Its median interval
+was 40.027 ms, p95 was 46.647 ms and CPU was 3.082 ms per frame. Earlier
+runs of that design on this host recorded 8.366–8.409 ms median intervals
+and 1.691–1.709 ms of CPU per frame. The cause of that variation is
+unresolved. The old and new clients use different window, image upload
+and presentation paths, so this comparison cannot isolate a cost intrinsic
+to GPUI.
 
 ## Optional server
 
