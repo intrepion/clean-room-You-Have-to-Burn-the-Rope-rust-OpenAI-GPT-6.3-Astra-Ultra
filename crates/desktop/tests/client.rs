@@ -59,6 +59,9 @@ fn a_connect_reply_updates_the_status_without_restarting_the_run() {
         );
         thread::sleep(Duration::from_millis(5));
     };
+    // On Windows the stream inherits the listener's nonblocking mode.
+    // Only accept needs polling. Let reads wait up to the timeout below.
+    stream.set_nonblocking(false).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(1)))
         .unwrap();
