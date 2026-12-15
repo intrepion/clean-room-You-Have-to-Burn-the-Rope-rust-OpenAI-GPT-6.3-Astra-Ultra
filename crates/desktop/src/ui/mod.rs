@@ -2,6 +2,7 @@
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Ui {
     #[default]
+    Raw,
     None,
     #[cfg(feature = "gpui")]
     Gpui,
@@ -16,6 +17,7 @@ pub enum Ui {
 impl Ui {
     pub fn parse(name: &str) -> Result<Self, &'static str> {
         match name {
+            "raw" => Ok(Self::Raw),
             "none" => Ok(Self::None),
             #[cfg(feature = "gpui")]
             "gpui" => Ok(Self::Gpui),
@@ -28,12 +30,13 @@ impl Ui {
             _ if matches!(name, "gpui" | "egui" | "slint" | "iced") => Err(
                 "Rebuild bellwake-desktop with --features <ui> or --all-features to enable this UI",
             ),
-            _ => Err("Expected --ui none|gpui|egui|slint|iced"),
+            _ => Err("Expected --ui raw|none|gpui|egui|slint|iced"),
         }
     }
 
     pub fn renderer(self) -> Result<Option<Box<dyn PanelRenderer>>, String> {
         match self {
+            Self::Raw => Ok(Some(Box::new(raw::Renderer::default()))),
             Self::None => Ok(None),
             #[cfg(feature = "gpui")]
             Self::Gpui => Ok(Some(Box::new(gpui::Renderer::new()?))),
@@ -53,6 +56,7 @@ mod egui;
 mod gpui;
 #[cfg(feature = "iced")]
 mod iced;
+mod raw;
 #[cfg(feature = "slint")]
 mod slint;
 

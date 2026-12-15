@@ -93,7 +93,7 @@ impl Client {
     }
 
     pub fn from_args(args: &[&str]) -> Result<Self, &'static str> {
-        Self::parse(args, Ui::None)
+        Self::parse(args, Ui::default())
     }
 
     fn parse(args: &[&str], default_ui: Ui) -> Result<Self, &'static str> {
@@ -115,7 +115,7 @@ impl Client {
                 }
                 _ => {
                     return Err(
-                        "Usage: bellwake [--ui none|gpui|egui|slint|iced] [--bench FRAMES (1 through 1000000)]",
+                        "Usage: bellwake [--ui raw|none|gpui|egui|slint|iced] [--bench FRAMES (1 through 1000000)]",
                     );
                 }
             }
@@ -162,7 +162,7 @@ impl Client {
             });
         }
         Self {
-            ui: Ui::None,
+            ui: Ui::default(),
             game: Game::new(),
             controls: Controls::default(),
             online,

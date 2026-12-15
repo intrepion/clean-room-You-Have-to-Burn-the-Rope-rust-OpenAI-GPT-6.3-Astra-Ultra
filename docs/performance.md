@@ -39,8 +39,37 @@ default command again to restore the normal web artifact.
 
 ## Desktop presentation
 
-Run the [desktop comparison](../crates/desktop/README.md#comparing-presentation-costs)
-with `--bench 480` on Wayland. All five modes shared the release build at
+### Default raw UI and four frameworks
+
+The [six-mode comparison](../crates/desktop/README.md#comparing-presentation-costs)
+used one all-features release binary on Wayland on the M1 Pro described
+above. Each run discarded 30 warmup frames and measured 480 frames.
+Every overlay painted 60 times per run. Explicit `--ui none` painted zero
+panels. The table gives the median of three runs per mode with the order
+varied between passes. Paint is the mean time per changed panel within a
+run and excludes texture upload and presentation.
+
+| Mode | Median interval (ms) | p95 interval (ms) | Process CPU (ms/frame) | Mean paint (µs) |
+| --- | ---: | ---: | ---: | ---: |
+| `none` | 8.313 | 9.300 | 0.383 | — |
+| `raw` (default) | 8.314 | 8.969 | 0.380 | 12.39 |
+| `gpui` | 8.311 | 9.229 | 0.390 | 113.59 |
+| `egui` | 8.303 | 9.177 | 0.397 | 194.47 |
+| `slint` | 8.309 | 9.257 | 0.397 | 159.15 |
+| `iced` | 8.309 | 9.248 | 0.392 | 169.09 |
+
+Raw and GPUI use the same bitmap font. Their timer, hover and two menu
+selection samples produced identical RGBA bytes. Raw spent less time
+painting changed panels. Median frame intervals stayed within 0.011 ms
+across all six modes. Process CPU ranges overlapped for `none`
+(0.366–0.407 ms/frame) and `raw` (0.374–0.402 ms/frame). These results
+cover the offscreen adapters on this host. The intervals include display
+pacing and scheduling. They do not measure GPU execution time or input latency.
+
+### Earlier comparison before the raw UI
+
+The earlier five-mode comparison used `--bench 480` on Wayland.
+All five modes shared the release build at
 `822a778`, the same winit window setup and the same wgpu render pass.
 Each run discarded 30 warmup frames. The four UI modes each repainted 60
 panels over 480 measured frames. The tests check
