@@ -1,0 +1,39 @@
+version: 2
+# Security updates have a separate PR limit. Keep routine version PRs off
+# for package managers while allowing automatic fixes for known advisories.
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 0
+
+  # Reserved for SwiftPM dependencies. Today the app links a local XCFramework.
+  - package-ecosystem: swift
+    directory: /ios
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 0
+
+  # GitHub does not issue vulnerability alerts for SHA references. Keep pins
+  # current with one grouped update PR at a time.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,7 @@
+# The workspace currently resolves every external Rust dependency from crates.io.
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[advisories]
+yanked = "deny"

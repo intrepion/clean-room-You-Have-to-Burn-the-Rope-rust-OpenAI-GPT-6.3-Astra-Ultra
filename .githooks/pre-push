@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+
+scanner=$(dirname "$0")/../scripts/check-dependencies.sh
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/bellwake-pre-push.XXXXXX")
+trap 'rm -r -- "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+
+while read -r _ oid remote_ref _; do
+    # Git sends an all-zero local object ID for deletions, in either hash format.
+    case "$oid" in
+        *[!0]*) ;;
+        *) continue ;;
+    esac
+
+    # Peel annotated tags and check each distinct tip once, even on multi-ref pushes.
+    commit=$(git rev-parse --verify --end-of-options "$oid^{commit}")
+    snapshot=$tmp/$commit
+    [ ! -d "$snapshot" ] || continue
+    printf 'Checking dependencies for %s (%s)\n' "$remote_ref" "$commit" >&2
+    mkdir "$snapshot"
+
+    # Exclude the pushed scripts, .cargo/config.toml and .npmrc.
+    set -- Cargo.toml Cargo.lock crates web/package.json web/package-lock.json
+    policy=$(git ls-tree --name-only "$commit" -- deny.toml)
+    if [ -n "$policy" ]; then
+        set -- "$@" deny.toml
+    fi
+    git archive --format=tar -o "$tmp/inputs.tar" "$commit" -- "$@"
+    tar -xf "$tmp/inputs.tar" -C "$snapshot"
+    links=$(find "$snapshot" -type l -print)
+    if [ -n "$links" ]; then
+        echo 'Refusing to scan symbolic links in dependency inputs.' >&2
+        exit 1
+    fi
+    # An export-ignore attribute can silently omit a tracked input.
+    for input in "$@"; do
+        if [ ! -e "$snapshot/$input" ]; then
+            printf 'Dependency snapshot is missing %s\n' "$input" >&2
+            exit 1
+        fi
+    done
+
+    # Leave stdin for Git's remaining ref updates.
+    "$scanner" "$snapshot" </dev/null
+done

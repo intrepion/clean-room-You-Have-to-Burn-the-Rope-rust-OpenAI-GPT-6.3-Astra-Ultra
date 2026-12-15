@@ -64,6 +64,13 @@ cargo run --release --locked -p bellwake-desktop --all-features -- --ui gpui --b
 [Opt in to discovery](docs/online.md) on each client. Saves, speedrun
 leaderboards, multiplayer and voice chat are future work.
 
+## Dependency security
+
+[Install the scanners and enable the pre-push hook](docs/dependency-security.md)
+once per clone. Run `./scripts/check-dependencies.sh` to check npm and Cargo
+locally. GitHub runs **Dependency audit** on pushes, pull requests and daily.
+Push a topic branch so the required check can pass before merging into `main`.
+
 ## Test and compare
 
 ```sh
