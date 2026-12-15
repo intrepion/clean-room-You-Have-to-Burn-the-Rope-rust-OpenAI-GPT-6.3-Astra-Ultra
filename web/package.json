@@ -21,5 +21,8 @@
     "@astrojs/check": "0.9.12",
     "playwright": "1.66.0",
     "typescript": "6.0.3"
+  },
+  "overrides": {
+    "css-what@^7.0.0": "8.1.0"
   }
 }
