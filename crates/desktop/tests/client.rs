@@ -125,3 +125,41 @@ fn losing_focus_pauses_the_run_until_the_first_new_frame() {
     client.begin_frame(start + Duration::from_millis(10_100));
     assert_eq!(client.game.position(), before);
 }
+
+#[test]
+fn active_frame_delays_count_in_full_even_at_low_or_fractional_frame_rates() {
+    use std::time::{Duration, Instant};
+    let mut client = bellwake_desktop::Client::new(None);
+    let start = Instant::now();
+    client.controls.key("right", true);
+    client.begin_frame(start);
+    client.begin_frame(start + Duration::from_millis(250));
+    assert_eq!(client.game.ticks(), 15);
+    client.controls.key("right", false);
+    for frame in 1..=60 {
+        client.begin_frame(
+            start + Duration::from_millis(250) + Duration::from_secs_f64(frame as f64 / 60.),
+        );
+    }
+    assert_eq!(client.game.ticks(), 75);
+}
+
+#[test]
+fn the_pointer_can_clear_all_four_gaps_and_restart_without_a_keyboard() {
+    let mut client = bellwake_desktop::Client::new(None);
+    for _ in 0..4 {
+        client.press(0.8);
+        for _ in 0..40 {
+            client.advance(16_667);
+        }
+        client.release();
+        client.advance(16_667);
+    }
+    client.press(0.5);
+    client.advance(100_000);
+    client.release();
+    assert!(client.game.won());
+    client.press(0.5);
+    client.advance(16_667);
+    assert_eq!(client.game.ticks(), 0);
+}

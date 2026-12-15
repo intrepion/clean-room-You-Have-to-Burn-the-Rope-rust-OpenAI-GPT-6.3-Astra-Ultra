@@ -319,7 +319,7 @@ kbd {
     gap: 7px;
   }
 }
-@media (pointer: coarse), (max-width: 680px) {
+@media (any-pointer: coarse), (max-width: 680px) {
   .touch {
     display: flex;
     margin-top: 25px;
@@ -382,7 +382,7 @@ kbd {
     margin-top: 20px;
   }
 }
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+@media (any-pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   main {
     width: min(64vw, calc((100svh - 101px) * 16 / 9));
     min-width: 0;

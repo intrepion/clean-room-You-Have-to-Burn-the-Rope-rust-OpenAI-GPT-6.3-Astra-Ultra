@@ -18,9 +18,22 @@ func discoveryStatus(base: String?) async -> String {
     request.setValue("1", forHTTPHeaderField: "Connect-Protocol-Version")
     request.httpBody = Data("{}".utf8)
     do {
+        let limit = 4096
+        #if canImport(FoundationNetworking)
+        // Linux host tests lack URLSession.AsyncBytes.
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
-              try JSONDecoder().decode(Capabilities.self, from: data).apiVersion == 1
+        guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= limit
+        else { return "OFFLINE" }
+        #else
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return "OFFLINE" }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < limit else { return "OFFLINE" }
+            data.append(byte)
+        }
+        #endif
+        guard try JSONDecoder().decode(Capabilities.self, from: data).apiVersion == 1
         else { return "OFFLINE" }
         return "ONLINE"
     } catch {

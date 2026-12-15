@@ -10,6 +10,12 @@ cargo run --release -p bellwake-desktop --no-default-features --features gpui --
 ```
 
 Move with A/D or Left/Right. Jump with Space, W or Up. Press R to restart.
+For one-pointer play, press the left or right third of the window to jump
+and keep holding to steer. Release on landing, then press again. Tap the
+middle third to jump straight up and tap anywhere after finishing to restart.
+The winit client handles native touch. GPUI uses primary mouse events,
+including taps translated to mouse events by the OS.
+
 The window title shows run time and service status. Switching windows pauses
 play and clears held keys. Set `BELLWAKE_SERVER` to the HTTP(S) server base URL
 for a single background capability check at startup. An absent or unreachable

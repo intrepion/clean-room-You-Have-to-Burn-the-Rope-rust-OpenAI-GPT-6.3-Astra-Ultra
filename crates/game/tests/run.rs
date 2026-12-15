@@ -1,4 +1,4 @@
-use bellwake_game::{Game, RIGHT};
+use bellwake_game::{Game, JUMP, LEFT, RESTART, RIGHT};
 
 #[test]
 fn a_run_starts_on_the_first_move() {
@@ -27,8 +27,6 @@ fn a_fall_respawns_the_keeper_without_resetting_the_clock() {
     assert_eq!(game.ticks(), 72);
 }
 
-use bellwake_game::{JUMP, LEFT};
-
 #[test]
 fn a_quick_jump_between_ticks_is_preserved_but_focus_loss_clears_it() {
     let mut game = Game::new();
@@ -44,8 +42,6 @@ fn a_quick_jump_between_ticks_is_preserved_but_focus_loss_clears_it() {
     step(&mut game, 50, JUMP);
     assert_eq!(game.position().1, 215, "holding jump never auto repeats");
 }
-
-use bellwake_game::RESTART;
 
 #[test]
 fn the_bell_stops_the_clock_until_restart() {

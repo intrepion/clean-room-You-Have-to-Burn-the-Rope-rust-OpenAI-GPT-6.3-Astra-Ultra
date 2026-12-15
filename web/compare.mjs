@@ -31,7 +31,11 @@ let finish = 0;
 for (const input of inputs) {
   game.advance(16667, input);
   const ptr = game.frame();
-  const pixels = new Uint8Array(game.memory.buffer, ptr, 480 * 270 * 4);
+  const pixels = new Uint8Array(
+    game.memory.buffer,
+    ptr,
+    game.width() * game.height() * 4,
+  );
   for (let i = 0; i < pixels.length; i++) {
     pixelHash = Math.imul(pixelHash ^ pixels[i], 16777619) >>> 0;
   }

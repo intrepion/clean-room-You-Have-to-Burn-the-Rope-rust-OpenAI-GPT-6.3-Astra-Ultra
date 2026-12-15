@@ -91,3 +91,35 @@ test("the keeper can finish using only the published keyboard controls", async (
   assert.equal(await page.locator("time").innerText(), time);
   assert.deepEqual(errors, []);
 });
+
+test("an active quarter-second stall advances the same 15 ticks as native", async (t) => {
+  const { page } = await openGame(t);
+  const now = new Date("2026-01-01T12:00:00Z");
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 500));
+  await page.reload();
+  await page.clock.runFor(28);
+  await page.keyboard.down("ArrowRight");
+  await page.clock.fastForward(250);
+  assert.equal(await page.locator("time").innerText(), "00:00.25");
+});
+
+test("F is harmless when the browser disables fullscreen", async (t) => {
+  const { page, errors } = await openGame(t);
+  await page.route("**/", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "permissions-policy": "fullscreen=()" },
+    });
+  });
+  await page.reload();
+  await page.locator("#pause:enabled").waitFor();
+  assert.equal(await page.locator("#zoom").count(), 0);
+  await page.keyboard.press("f");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(
+    () => document.querySelector("time").textContent !== "00:00.00",
+  );
+  assert.deepEqual(errors, []);
+});

@@ -3,6 +3,14 @@
 
 #define RUN(method) Java_dev_intrepion_bellwake_Run_ ## method
 
+JNIEXPORT jint JNICALL RUN(frameWidth)(JNIEnv *env, jobject self) {
+    return BELLWAKE_WIDTH;
+}
+
+JNIEXPORT jint JNICALL RUN(frameHeight)(JNIEnv *env, jobject self) {
+    return BELLWAKE_HEIGHT;
+}
+
 JNIEXPORT jlong JNICALL RUN(create)(JNIEnv *env, jobject self) {
     return (jlong)(intptr_t)bellwake_create();
 }

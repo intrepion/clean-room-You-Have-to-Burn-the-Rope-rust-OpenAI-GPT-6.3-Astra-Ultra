@@ -46,7 +46,7 @@ jobs:
       - name: Compile the simulator app and Metal shader
         run: |
           xcodebuild -project ios/Bellwake.xcodeproj -scheme Bellwake \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
 
   android:
     runs-on: ubuntu-latest

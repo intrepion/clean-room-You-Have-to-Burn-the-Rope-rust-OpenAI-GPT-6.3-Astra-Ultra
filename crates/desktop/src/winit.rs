@@ -4,7 +4,7 @@ use std::{error::Error, sync::Arc, time::Instant};
 use winit::{
     application::ApplicationHandler,
     dpi::{LogicalSize, PhysicalSize},
-    event::WindowEvent,
+    event::{MouseButton, TouchPhase, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop},
     keyboard::{Key, NamedKey},
     window::{Window, WindowId},
@@ -15,6 +15,7 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 struct App {
     client: Client,
     screen: Option<Screen>,
+    cursor_x: f32,
     failure: Option<Box<dyn Error>>,
 }
 
@@ -22,6 +23,7 @@ fn main() -> Result<()> {
     let mut app = App {
         client: Client::launch()?,
         screen: None,
+        cursor_x: 0.5,
         failure: None,
     };
     EventLoop::new()?.run_app(&mut app)?;
@@ -66,6 +68,27 @@ impl ApplicationHandler for App {
                 };
                 self.client.controls.key(key, event.state.is_pressed());
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor_x = position.x as f32 / screen.config.width.max(1) as f32;
+            }
+            WindowEvent::MouseInput {
+                button: MouseButton::Left,
+                state,
+                ..
+            } => {
+                if state.is_pressed() {
+                    self.client.press(self.cursor_x);
+                } else {
+                    self.client.release();
+                }
+            }
+            WindowEvent::Touch(touch) => match touch.phase {
+                TouchPhase::Started => self
+                    .client
+                    .press(touch.location.x as f32 / screen.config.width.max(1) as f32),
+                TouchPhase::Ended | TouchPhase::Cancelled => self.client.release(),
+                TouchPhase::Moved => {}
+            },
             WindowEvent::Resized(size) => screen.resize(size),
             WindowEvent::Occluded(false) => screen.window.request_redraw(),
             WindowEvent::RedrawRequested => match screen.draw(&mut self.client) {

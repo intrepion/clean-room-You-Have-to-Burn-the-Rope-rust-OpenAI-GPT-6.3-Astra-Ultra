@@ -39,7 +39,7 @@ build or dev launch. Restart the dev command after Rust changes.
 | Platform | Start here |
 | --- | --- |
 | [Windows, macOS, Linux](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop` |
-| [Alternative GPUI window](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop --no-default-features --features gpui` |
+| [Alternative GPUI window](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop --no-default-features --features gpui --bin bellwake-gpui` |
 | [iOS with Swift and Metal](ios/README.md) | On an Apple silicon Mac run `ios/prepare.sh` and open the generated Xcode project |
 | [Android with Kotlin](android/README.md) | Install the SDK, NDK and Rust targets, then run `./gradlew assembleDebug` in `android/` |
 

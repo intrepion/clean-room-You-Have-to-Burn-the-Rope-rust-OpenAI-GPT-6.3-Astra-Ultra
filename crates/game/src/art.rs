@@ -1,5 +1,7 @@
 mod finish;
 mod ruins;
+mod sky;
+mod whale;
 use super::{HEIGHT, WIDTH};
 
 pub struct Canvas {
@@ -86,7 +88,6 @@ impl Scene {
         img.pixels.as_flattened()
     }
 }
-mod sky;
 
 struct Rng(u32);
 
@@ -112,8 +113,6 @@ impl Canvas {
         }
     }
 }
-
-mod whale;
 
 impl Canvas {
     /// Small hand-drawn shapes, scan converted without a heap allocation.

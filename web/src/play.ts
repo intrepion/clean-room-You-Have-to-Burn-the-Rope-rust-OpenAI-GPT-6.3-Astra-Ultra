@@ -1,4 +1,8 @@
+import { online } from "./discovery";
+
 interface Game {
+  width(): number;
+  height(): number;
   memory: WebAssembly.Memory;
   frame(): number;
   advance(microseconds: number, input: number): void;
@@ -21,31 +25,6 @@ const overlay = el("overlay");
 const clock = document.querySelector("time")!;
 const goal = el("goal");
 const prompt = goal.textContent;
-
-async function discover(base: string) {
-  try {
-    const response = await fetch(
-      base.replace(/\/$/, "") + "/bellwake.v1.GameService/GetCapabilities",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Connect-Protocol-Version": "1",
-        },
-        body: "{}",
-        signal: AbortSignal.timeout(3000),
-        redirect: "error",
-        credentials: "omit",
-      },
-    );
-    if (response.ok && (await response.json()).apiVersion === 1) {
-      el("connection").classList.add("online");
-      el("connection").textContent = "Online";
-    }
-  } catch {
-    /* Capability discovery never gates the game. */
-  }
-}
 
 function toggle(id: string, active: boolean, label: string, key: string) {
   const button = el(id);
@@ -106,7 +85,13 @@ function format(ticks: number) {
 }
 
 export async function start(server?: string) {
-  if (server) void discover(server);
+  if (server)
+    void online(server).then((available) => {
+      if (available) {
+        el("connection").classList.add("online");
+        el("connection").textContent = "Online";
+      }
+    });
   let game: Game;
   try {
     const res = await fetch("/bellwake.wasm");
@@ -122,6 +107,8 @@ export async function start(server?: string) {
   }
 
   const canvas = document.querySelector("canvas")!;
+  canvas.width = game.width();
+  canvas.height = game.height();
   const ctx = canvas.getContext("2d", { alpha: false })!;
   const inputs = new Map<string | number, number>();
   const sounds = new Chimes();
@@ -172,9 +159,11 @@ export async function start(server?: string) {
   }
 
   function frame(now: number) {
-    const dt = last === undefined ? 0 : Math.max(0, Math.min(100, now - last));
-    last = now;
-    game.advance(Math.round(dt * 1000), sample());
+    const nowUs = Math.round(now * 1000);
+    const dt =
+      last === undefined ? 0 : Math.max(0, Math.min(0xffffffff, nowUs - last));
+    last = nowUs;
+    game.advance(dt, sample());
     paint();
     animation = requestAnimationFrame(frame);
   }
@@ -243,7 +232,7 @@ export async function start(server?: string) {
     else if (e.code === "KeyR") restart();
     else if (e.code === "KeyP") pause();
     else if (e.code === "KeyM") sounds.toggle();
-    else el("zoom").click();
+    else document.getElementById("zoom")?.click();
   });
   window.addEventListener("keyup", (e) => {
     if (e.code in keys) changeInput(e.code, 0);

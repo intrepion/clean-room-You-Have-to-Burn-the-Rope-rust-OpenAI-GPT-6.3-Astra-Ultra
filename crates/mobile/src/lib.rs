@@ -1,5 +1,5 @@
 //! C ABI used directly by Swift and by the Android JNI adapter.
-use bellwake_game::Game;
+use bellwake_game::{Game, HEIGHT, WIDTH};
 
 pub struct Session {
     game: Game,
@@ -39,7 +39,7 @@ pub extern "C" fn bellwake_pause(session: &mut Session) {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn bellwake_pixels(session: &mut Session) -> &[u8; 480 * 270 * 4] {
+pub extern "C" fn bellwake_pixels(session: &mut Session) -> &[u8; WIDTH * HEIGHT * 4] {
     session
         .game
         .frame()

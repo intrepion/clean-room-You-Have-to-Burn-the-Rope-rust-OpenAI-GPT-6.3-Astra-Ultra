@@ -8,8 +8,13 @@ test("a fresh Wasm instance can render and win without importing a network or cl
   );
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const game = instance.exports;
+  assert.deepEqual([game.width(), game.height()], [480, 270]);
   const address = game.frame();
-  const pixels = new Uint8Array(game.memory.buffer, address, 480 * 270 * 4);
+  const pixels = new Uint8Array(
+    game.memory.buffer,
+    address,
+    game.width() * game.height() * 4,
+  );
   assert.equal(pixels[3], 255);
   assert.equal(game.ticks(), 0);
   for (let tick = 0; tick < 170; tick++) {

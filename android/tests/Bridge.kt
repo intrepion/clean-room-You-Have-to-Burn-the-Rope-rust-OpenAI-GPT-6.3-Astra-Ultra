@@ -2,6 +2,7 @@ package dev.intrepion.bellwake
 
 fun main() {
     Run().use { run ->
+        check(run.width == 480 && run.height == 270)
         check(run.step(1_000_000) == 0L)
         run.press(Run.RIGHT)
         check(run.step(1_250_000) == 15L)

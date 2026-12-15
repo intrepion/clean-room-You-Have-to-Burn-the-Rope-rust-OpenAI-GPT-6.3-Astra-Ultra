@@ -18,7 +18,7 @@ To build the simulator app without opening Xcode, run the following after prepar
 
 ```sh
 xcodebuild -project ios/Bellwake.xcodeproj -scheme Bellwake \
-  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+  -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
 ```
 
 By default the game shows LOCAL and makes no server request. To opt in, set `BELLWAKE_SERVER` in the Xcode Run scheme environment to the HTTPS base URL of the game service. ONLINE means the service answered version 1. Discovery failure shows OFFLINE. All three states support the same local game.

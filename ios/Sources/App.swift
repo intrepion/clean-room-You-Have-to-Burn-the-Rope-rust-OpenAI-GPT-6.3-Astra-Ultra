@@ -95,8 +95,10 @@ final class GameController: UIViewController {
         controls.frame = CGRect(x: area.minX, y: area.maxY - 54, width: area.width, height: 54)
         let room = CGRect(x: area.minX, y: header.frame.maxY, width: area.width,
                           height: max(1, controls.frame.minY - header.frame.maxY - 6))
-        let scale = min(room.width / 480, room.height / 270)
-        screen.bounds.size = CGSize(width: 480 * scale, height: 270 * scale)
+        let width = CGFloat(BELLWAKE_WIDTH)
+        let height = CGFloat(BELLWAKE_HEIGHT)
+        let scale = min(room.width / width, room.height / height)
+        screen.bounds.size = CGSize(width: width * scale, height: height * scale)
         screen.center = CGPoint(x: room.midX, y: room.midY)
     }
 }

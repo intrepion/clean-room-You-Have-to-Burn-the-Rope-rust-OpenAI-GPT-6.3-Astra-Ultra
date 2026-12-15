@@ -125,15 +125,15 @@ class MainActivity : Activity() {
     }
 
     private inner class Surface : View(this@MainActivity) {
-        private val bitmap = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888)
+        private val bitmap = Bitmap.createBitmap(game.width, game.height, Bitmap.Config.ARGB_8888)
         private val bounds = Rect()
         private val paint = Paint().apply { isFilterBitmap = false }
         private var displayedTicks = 0L
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            val scale = minOf(w / 480f, h / 270f)
-            val x = (w - (480 * scale).toInt()) / 2
-            val y = (h - (270 * scale).toInt()) / 2
+            val scale = minOf(w.toFloat() / bitmap.width, h.toFloat() / bitmap.height)
+            val x = (w - (bitmap.width * scale).toInt()) / 2
+            val y = (h - (bitmap.height * scale).toInt()) / 2
             bounds.set(x, y, w - x, h - y)
         }
 

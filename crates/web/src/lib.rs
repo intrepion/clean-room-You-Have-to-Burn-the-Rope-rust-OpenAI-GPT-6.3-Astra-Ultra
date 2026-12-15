@@ -31,3 +31,13 @@ pub extern "C" fn won() -> bool {
 pub extern "C" fn pause() {
     GAME.with_borrow_mut(Game::pause);
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn width() -> usize {
+    bellwake_game::WIDTH
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn height() -> usize {
+    bellwake_game::HEIGHT
+}

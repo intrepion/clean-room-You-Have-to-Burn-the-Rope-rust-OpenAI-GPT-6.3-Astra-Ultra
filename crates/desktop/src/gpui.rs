@@ -1,8 +1,8 @@
 use bellwake_desktop::Client;
 use bellwake_game::{HEIGHT, WIDTH};
 use gpui::{
-    App, Bounds, Context, FocusHandle, KeyDownEvent, KeyUpEvent, RenderImage, Window, WindowBounds,
-    WindowOptions, div, img, prelude::*, px, rgb, size,
+    App, Bounds, Context, FocusHandle, KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent,
+    RenderImage, Window, WindowBounds, WindowOptions, div, img, prelude::*, px, rgb, size,
 };
 use image::{Frame, RgbaImage};
 use std::{sync::Arc, time::Instant};
@@ -46,6 +46,21 @@ impl Render for Play {
             .size_full()
             .bg(rgb(0))
             .track_focus(&self.focus)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, window, _| {
+                    this.client
+                        .press(event.position.x / window.viewport_size().width);
+                }),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, _| this.client.release()),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _, _, _| this.client.release()),
+            )
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, _| {
                 if this.client.active() {
                     this.client.controls.key(&event.keystroke.key, true);

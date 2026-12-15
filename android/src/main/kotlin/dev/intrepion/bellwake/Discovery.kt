@@ -4,6 +4,8 @@ import java.net.HttpURLConnection
 import java.net.URI
 import org.json.JSONObject
 
+private const val MAX_RESPONSE_BYTES = 4096
+
 /** Called on a worker thread. Optional server discovery never gates gameplay. */
 internal fun discoveryStatus(base: String?): String {
     if (base.isNullOrBlank()) return "LOCAL"
@@ -20,8 +22,19 @@ internal fun discoveryStatus(base: String?): String {
             connection.setRequestProperty("Connect-Protocol-Version", "1")
             connection.outputStream.use { it.write("{}".toByteArray()) }
             if (connection.responseCode != 200) return "OFFLINE"
-            val data = connection.inputStream.bufferedReader().use { it.readText() }
-            if (JSONObject(data).optInt("apiVersion") == 1) "ONLINE" else "OFFLINE"
+            val data = connection.inputStream.use { stream ->
+                // Probe one byte beyond the limit, including for chunked responses.
+                val bytes = ByteArray(MAX_RESPONSE_BYTES + 1)
+                var size = 0
+                while (size < bytes.size) {
+                    val read = stream.read(bytes, size, bytes.size - size)
+                    if (read < 0) break
+                    size += read
+                }
+                if (size > MAX_RESPONSE_BYTES) return "OFFLINE"
+                bytes.decodeToString(endIndex = size)
+            }
+            if (JSONObject(data).opt("apiVersion") == 1) "ONLINE" else "OFFLINE"
         } finally {
             connection.disconnect()
         }

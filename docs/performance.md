@@ -25,12 +25,12 @@ canvas updates, GPU presentation and startup.
 
 | Build | Time per simulated and drawn frame |
 | --- | ---: |
-| Native Rust release | 57.5 μs |
-| Rust WebAssembly, size-optimized, Node | 65.9 μs |
-| Rust WebAssembly, optimization level 3, Node | 54.5 μs |
+| Native Rust release | 56.1 μs |
+| Rust WebAssembly, size-optimized, Node | 61.9 μs |
+| Rust WebAssembly, optimization level 3, Node | 52.8 μs |
 
-The default Wasm module measured 45,807 bytes, or 20,025 bytes with gzip.
-Level 3 needed 112,286 bytes, or 31,427 with gzip. We chose the smaller
+The default Wasm module measured 45,585 bytes, or 19,946 bytes with gzip.
+Level 3 needed 112,393 bytes, or 31,455 with gzip. We chose the smaller
 build because both fit the frame budget comfortably on this host. The
 JavaScript, HTML, CSS and fonts are separate. To compare optimizations,
 change the Wasm profile and rerun `npm run bench`. For example, set
@@ -46,10 +46,10 @@ on Wayland with 30 warmup frames per run.
 
 | Window | Median interval | p95 interval | Process CPU per frame |
 | --- | ---: | ---: | ---: |
-| winit + wgpu | 8.313 | 10.144 | 0.855 |
-| GPUI | 8.339 | 12.209 | 1.254 |
-| GPUI | 8.329 | 12.308 | 1.548 |
-| winit + wgpu | 8.326 | 10.572 | 0.903 |
+| winit + wgpu | 8.367 | 11.897 | 1.158 |
+| GPUI | 8.366 | 11.795 | 1.691 |
+| GPUI | 8.409 | 12.130 | 1.709 |
+| winit + wgpu | 8.396 | 11.853 | 1.180 |
 
 Both windows were display paced. The wgpu client used less process CPU here,
 so it remains the default. Compare at the same window size and display

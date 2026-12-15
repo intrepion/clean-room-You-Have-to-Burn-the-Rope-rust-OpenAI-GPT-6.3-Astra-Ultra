@@ -13,6 +13,8 @@ internal class Run : AutoCloseable {
         init { System.loadLibrary("bellwake") }
     }
 
+    private external fun frameWidth(): Int
+    private external fun frameHeight(): Int
     private external fun create(): Long
     private external fun destroy(session: Long)
     private external fun buttons(session: Long, held: Int)
@@ -20,6 +22,8 @@ internal class Run : AutoCloseable {
     private external fun advance(session: Long, nowUs: Long): Long
     private external fun copyFrame(session: Long, output: Bitmap): Boolean
 
+    val width = frameWidth()
+    val height = frameHeight()
     private var session = create()
     private var held = 0
     private var ticks = 0L

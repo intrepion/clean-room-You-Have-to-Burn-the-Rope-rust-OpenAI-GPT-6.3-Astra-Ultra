@@ -24,6 +24,7 @@ const KEYS: [(&str, u8); 8] = [
 pub struct Controls {
     held: [bool; KEYS.len()],
     taps: u8,
+    pointer: u8,
 }
 
 impl Controls {
@@ -41,7 +42,7 @@ impl Controls {
     }
 
     pub fn sample(&mut self) -> u8 {
-        let mut bits = std::mem::take(&mut self.taps);
+        let mut bits = self.pointer | std::mem::take(&mut self.taps);
         for ((_, action), held) in KEYS.into_iter().zip(self.held) {
             if held {
                 bits |= action;
@@ -60,6 +61,7 @@ pub struct Client {
     pub controls: Controls,
     online: Arc<AtomicBool>,
     previous: Option<Instant>,
+    submicro: Duration,
     active: bool,
     title_at: Option<Instant>,
     benchmark: Option<Benchmark>,
@@ -130,6 +132,7 @@ impl Client {
             controls: Controls::default(),
             online,
             previous: None,
+            submicro: Duration::ZERO,
             benchmark: None,
             active: true,
             title_at: None,
@@ -144,6 +147,30 @@ impl Client {
             self.controls.clear();
             self.game.pause();
         }
+    }
+
+    /// Single-touch alternative to steering with two held keys. The outer
+    /// thirds jump and steer while held. The center jumps vertically.
+    pub fn press(&mut self, fraction: f32) {
+        if !self.active || self.benchmark.is_some() {
+            return;
+        }
+        if self.game.won() {
+            self.controls.taps |= RESTART;
+            return;
+        }
+        self.controls.pointer = if fraction < 1.0 / 3.0 {
+            LEFT
+        } else if fraction > 2.0 / 3.0 {
+            RIGHT
+        } else {
+            0
+        };
+        self.controls.taps |= JUMP;
+    }
+
+    pub fn release(&mut self) {
+        self.controls.pointer = 0;
     }
 
     pub fn active(&self) -> bool {
@@ -164,35 +191,14 @@ impl Client {
             .replace(now)
             .map_or(Duration::ZERO, |last| now.saturating_duration_since(last));
         let Some(bench) = &mut self.benchmark else {
-            self.advance(delta.as_micros().min(100_000) as u32);
+            // Keep fractional microseconds across display callbacks.
+            let elapsed = self.submicro + delta;
+            let micros = elapsed.as_micros().min(u32::MAX as u128) as u32;
+            self.submicro = Duration::from_nanos(u64::from(elapsed.subsec_nanos() % 1000));
+            self.advance(micros);
             return None;
         };
-        if bench.warmup > 0 {
-            bench.warmup -= 1;
-            return None;
-        }
-        if let Some(cpu) = bench.cpu {
-            bench.intervals.push(delta);
-            if bench.intervals.len() == bench.frames {
-                let cpu_ms = cpu.elapsed().as_secs_f64() * 1000.0 / bench.frames as f64;
-                bench.intervals.sort_unstable();
-                let percentile = |p: usize| {
-                    bench.intervals[(bench.frames * p).div_ceil(100) - 1].as_secs_f64() * 1000.0
-                };
-                return Some(format!(
-                    "frames={} p50_ms={:.3} p95_ms={:.3} cpu_ms_per_frame={:.3}",
-                    bench.frames,
-                    percentile(50),
-                    percentile(95),
-                    cpu_ms
-                ));
-            }
-        } else {
-            bench.cpu = Some(ProcessTime::now());
-        }
-        let input = bellwake_game::replay_input(bench.intervals.len() as u32);
-        self.game.advance(16_667, input);
-        None
+        bench.frame(delta, &mut self.game)
     }
 
     pub fn title(&self) -> String {
@@ -214,5 +220,36 @@ impl Client {
         }
         self.title_at = Some(now + Duration::from_millis(100));
         Some(self.title())
+    }
+}
+
+impl Benchmark {
+    fn frame(&mut self, delta: Duration, game: &mut Game) -> Option<String> {
+        if self.warmup > 0 {
+            self.warmup -= 1;
+            return None;
+        }
+        if let Some(cpu) = self.cpu {
+            self.intervals.push(delta);
+            if self.intervals.len() == self.frames {
+                let cpu_ms = cpu.elapsed().as_secs_f64() * 1000.0 / self.frames as f64;
+                self.intervals.sort_unstable();
+                let percentile = |p: usize| {
+                    self.intervals[(self.frames * p).div_ceil(100) - 1].as_secs_f64() * 1000.0
+                };
+                return Some(format!(
+                    "frames={} p50_ms={:.3} p95_ms={:.3} cpu_ms_per_frame={:.3}",
+                    self.frames,
+                    percentile(50),
+                    percentile(95),
+                    cpu_ms
+                ));
+            }
+        } else {
+            self.cpu = Some(ProcessTime::now());
+        }
+        let input = bellwake_game::replay_input(self.intervals.len() as u32);
+        game.advance(16_667, input);
+        None
     }
 }
