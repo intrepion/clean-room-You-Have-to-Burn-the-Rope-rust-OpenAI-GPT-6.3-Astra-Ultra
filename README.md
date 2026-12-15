@@ -36,12 +36,26 @@ build or dev launch. Restart the dev command after Rust changes.
 
 ## Run locally on other platforms
 
+Run the Cargo commands from the repository root.
+
 | Platform | Start here |
 | --- | --- |
 | [Windows, macOS, Linux](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop` |
 | [wgpu with GPUI, egui, Slint or Iced](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop --all-features -- --ui gpui` |
 | [iOS with Swift and Metal](ios/README.md) | On an Apple silicon Mac run `ios/prepare.sh` and open the generated Xcode project |
 | [Android with Kotlin](android/README.md) | Install the SDK, NDK and Rust targets, then run `./gradlew assembleDebug` in `android/` |
+
+Every desktop mode uses raw wgpu for gameplay. The default build has no
+overlay. With `--all-features`, use `--ui gpui`, `--ui egui`, `--ui slint`
+or `--ui iced` to draw the timer and pause menu. Press P or Escape to pause
+and resume. Use `--ui none` for the bare wgpu baseline.
+
+To [compare all five modes](crates/desktop/README.md#comparing-presentation-costs),
+append `--bench 480` to the selected mode and repeat with the same window size.
+
+```sh
+cargo run --release --locked -p bellwake-desktop --all-features -- --ui gpui --bench 480
+```
 
 ## Optional server
 
