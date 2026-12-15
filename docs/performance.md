@@ -40,9 +40,10 @@ default command again to restore the normal web artifact.
 ## Desktop presentation
 
 Run the [desktop comparison](../crates/desktop/README.md#comparing-presentation-costs)
-with `--bench 480` on Wayland. All five modes share one release build, winit
-window and wgpu render pass. Each run discards 30 warmup frames. The four
-UI modes each repainted 60 panels over 480 measured frames. The tests check
+with `--bench 480` on Wayland. All five modes shared the release build at
+`822a778`, the same winit window setup and the same wgpu render pass.
+Each run discarded 30 warmup frames. The four UI modes each repainted 60
+panels over 480 measured frames. The tests check
 the underlying gameplay pixels against the bare mode throughout the replay.
 
 Each column below is the median of three runs with the order varied between
@@ -71,10 +72,23 @@ and interleaved three 480-frame runs on the same display. It presented
 the entire game through a new GPUI image each frame. Its median interval
 was 40.027 ms, p95 was 46.647 ms and CPU was 3.082 ms per frame. Earlier
 runs of that design on this host recorded 8.366–8.409 ms median intervals
-and 1.691–1.709 ms of CPU per frame. The cause of that variation is
-unresolved. The old and new clients use different window, image upload
-and presentation paths, so this comparison cannot isolate a cost intrinsic
-to GPUI.
+and 1.691–1.709 ms of CPU per frame.
+
+A further 480-frame check after the timer and keyboard fixes reproduced the
+faster pacing of the previous client. The numbers below are single runs,
+separate from the three-pass comparison.
+
+| Mode | Median interval (ms) | p95 interval (ms) | Process CPU (ms/frame) |
+| --- | ---: | ---: | ---: |
+| Bare wgpu | 8.322 | 9.100 | 0.416 |
+| wgpu with GPUI panels | 8.316 | 9.146 | 0.365 |
+| Previous full-frame GPUI | 8.313 | 9.205 | 0.616 |
+
+The new GPUI adapter used less process CPU than the previous window in
+both sets of measurements. The large variation in frame intervals for
+the previous window remains unexplained. The two clients differ in window
+management, image upload and presentation, so these results cannot isolate
+the cost of any one change or establish a consistent frame rate gain.
 
 ## Optional server
 

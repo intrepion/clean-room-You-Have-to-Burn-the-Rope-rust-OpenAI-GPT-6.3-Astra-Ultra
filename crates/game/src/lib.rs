@@ -177,13 +177,17 @@ impl Keeper {
     }
 }
 
+/// One complete benchmark run, including its final restart.
+pub const REPLAY_TICKS: u32 = 240;
+
 /// Repeatable four-second workload shared by the renderer benchmarks.
 pub fn replay_input(tick: u32) -> u8 {
-    match tick % 240 {
+    const LAST: u32 = REPLAY_TICKS - 1;
+    match tick % REPLAY_TICKS {
         12 | 48 | 84 | 120 => RIGHT | JUMP,
         0..164 => RIGHT,
         164 => JUMP,
-        239 => RESTART,
+        LAST => RESTART,
         _ => 0,
     }
 }

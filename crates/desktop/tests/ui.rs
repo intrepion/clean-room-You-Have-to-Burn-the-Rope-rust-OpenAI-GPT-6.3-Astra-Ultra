@@ -10,6 +10,14 @@ use bellwake_desktop::{
     ui::{Choice, Panel, Ui, Viewport},
 };
 use std::time::{Duration, Instant};
+use winit::{
+    event::ElementState,
+    keyboard::{Key, NamedKey},
+};
+
+fn press(client: &mut Client, key: NamedKey) {
+    client.keyboard_input(Key::Named(key), ElementState::Pressed, false);
+}
 
 const ENABLED: &[&str] = &[
     #[cfg(feature = "egui")]
@@ -55,21 +63,59 @@ fn every_enabled_ui_draws_a_live_timer_and_both_pause_menu_choices() {
             hovered: false,
         });
         assert!(idle != running, "{name} timer did not change");
+        let highlighted = draw(Panel::Hud {
+            tenths: 1,
+            hovered: true,
+        });
+        check_button_edges(name, &highlighted, None);
         let resume = draw(menu);
         let restart = draw(Panel::Menu {
             tenths: 1,
             selected: Choice::Restart,
         });
-        let gold = |pixels: &[u8], y: usize| {
-            let index: usize = (y * 320 + 40) * 4;
-            pixels[index] > 230 && pixels[index + 1] > 180 && pixels[index + 2] < 130
-        };
-        assert!(gold(&resume, 100) && !gold(&resume, 160), "{name} resume");
-        assert!(
-            !gold(&restart, 100) && gold(&restart, 160),
-            "{name} restart"
-        );
+        check_button_edges(name, &resume, Some(Choice::Resume));
+        check_button_edges(name, &restart, Some(Choice::Restart));
         assert!(idle == draw(hud), "{name} HUD did not recover after menu");
+    }
+}
+
+// Compare painted edges with actual pointer behavior. Each toolkit
+// expresses its layout differently, but the hit targets are shared.
+fn check_button_edges(name: &str, pixels: &[u8], button: Option<Choice>) {
+    let (stride, origin, x, y) = match button {
+        None => (224, (16, 16), 124..220, 4..40),
+        Some(Choice::Resume) => (320, (320, 162), 32..288, 88..132),
+        Some(Choice::Restart) => (320, (320, 162), 32..288, 144..188),
+    };
+    for (px, py) in [
+        (x.start, y.start),
+        (x.end - 1, y.end - 1),
+        (x.start - 1, y.start),
+        (x.end, y.start),
+        (x.start, y.start - 1),
+        (x.start, y.end),
+    ] {
+        let i = (py * stride + px) * 4;
+        let painted = pixels[i] > 230 && pixels[i + 1] > 180 && pixels[i + 2] < 130;
+        let mut client = Client::new(None);
+        client.ui = Ui::parse(name).unwrap();
+        if button.is_some() {
+            press(&mut client, NamedKey::ArrowRight);
+            client.advance(100_000);
+            press(&mut client, NamedKey::Escape);
+        }
+        client.press_at(Some(((px + origin.0) as f32, (py + origin.1) as f32)));
+        let activated = match button {
+            None => !client.playing(),
+            Some(Choice::Resume) => client.playing() && client.game.ticks() == 6,
+            Some(Choice::Restart) => client.playing() && client.game.ticks() == 0,
+        };
+        assert_eq!(
+            painted,
+            x.contains(&px) && y.contains(&py),
+            "{name} at {px},{py}"
+        );
+        assert_eq!(activated, painted, "{name} at {px},{py}");
     }
 }
 
@@ -77,11 +123,11 @@ fn every_enabled_ui_draws_a_live_timer_and_both_pause_menu_choices() {
 fn pausing_clears_held_keys_and_excludes_both_menu_and_unfocused_time() {
     let mut client = interactive();
     let start = Instant::now();
-    client.key("right", true);
+    press(&mut client, NamedKey::ArrowRight);
     client.begin_frame(start);
     client.begin_frame(start + Duration::from_millis(100));
     let position = client.game.position();
-    client.key("escape", true);
+    press(&mut client, NamedKey::Escape);
     assert_eq!(
         client.panel(),
         Some(Panel::Menu {
@@ -92,15 +138,15 @@ fn pausing_clears_held_keys_and_excludes_both_menu_and_unfocused_time() {
     client.focus(false);
     client.focus(true);
     client.begin_frame(start + Duration::from_secs(15));
-    client.key("enter", true);
+    press(&mut client, NamedKey::Enter);
     client.begin_frame(start + Duration::from_secs(20));
     assert_eq!(client.game.ticks(), 6);
     client.begin_frame(start + Duration::from_millis(20100));
     assert_eq!(client.game.position(), position);
     assert_eq!(client.game.ticks(), 12);
-    client.key("p", true);
-    client.key("down", true);
-    client.key("space", true);
+    client.keyboard_input(Key::Character("p"), ElementState::Pressed, false);
+    press(&mut client, NamedKey::ArrowDown);
+    press(&mut client, NamedKey::Space);
     assert_eq!(client.game.ticks(), 0);
     assert_eq!(
         client.panel(),
@@ -158,7 +204,7 @@ fn ui_benchmarks_exercise_both_choices_without_changing_the_game_replay() {
         let mut menu = vec![];
         for frame in 0..270 {
             let now = start + Duration::from_millis(frame * 16);
-            client.key("p", true);
+            client.keyboard_input(Key::Character("p"), ElementState::Pressed, false);
             client.press_at(Some((160., 30.)));
             assert!(client.begin_frame(now).is_none());
             assert!(baseline.begin_frame(now).is_none());
@@ -175,4 +221,38 @@ fn ui_benchmarks_exercise_both_choices_without_changing_the_game_replay() {
         assert_eq!(menu, [Choice::Resume, Choice::Restart]);
         assert_eq!(client.game.ticks(), 0);
     }
+}
+
+#[test]
+fn title_and_timer_agree_on_the_tenth_when_the_bell_rings() {
+    let mut client = Client::from_args(&["--ui", ENABLED[0], "--bench", "180"]).unwrap();
+    let start = Instant::now();
+    for frame in 0..210 {
+        client.begin_frame(start + Duration::from_millis(frame * 16));
+    }
+    assert!(client.game.won());
+    assert_eq!(client.game.ticks(), 167);
+    assert_eq!(client.panel().unwrap().time(), "00:02.7");
+    assert!(client.title().contains("2.7s"));
+}
+
+#[test]
+fn restoring_focus_with_space_held_cannot_confirm_restart() {
+    let mut client = interactive();
+    press(&mut client, NamedKey::ArrowRight);
+    client.advance(100_000);
+    press(&mut client, NamedKey::Escape);
+    press(&mut client, NamedKey::ArrowDown);
+    client.focus(false);
+    client.focus(true);
+    client.keyboard_input(Key::Named(NamedKey::Space), ElementState::Pressed, true);
+    assert_eq!(
+        client.panel(),
+        Some(Panel::Menu {
+            tenths: 1,
+            selected: Choice::Restart
+        })
+    );
+    press(&mut client, NamedKey::Space);
+    assert_eq!(client.game.ticks(), 0);
 }

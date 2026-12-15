@@ -1,6 +1,6 @@
 use crate::{
     Client,
-    ui::{Panel, PanelRenderer, Ui, Viewport},
+    ui::{Choice, Panel, PanelRenderer, Ui, Viewport},
 };
 use bellwake_game::{HEIGHT, WIDTH};
 use std::{
@@ -11,7 +11,7 @@ use std::{
 use winit::{
     application::ApplicationHandler,
     dpi::{LogicalSize, PhysicalSize},
-    event::{MouseButton, TouchPhase, WindowEvent},
+    event::{ElementState, MouseButton, TouchPhase, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop},
     keyboard::{Key, NamedKey},
     window::{Window, WindowId},
@@ -35,6 +35,50 @@ pub fn run(default_ui: Ui) -> Result<()> {
     };
     EventLoop::new()?.run_app(&mut app)?;
     app.failure.map_or(Ok(()), Err)
+}
+
+impl Client {
+    /// The OS can synthesize presses for keys already down on focus gain.
+    /// Those must never select an action in a restored pause menu.
+    pub fn keyboard_input(&mut self, key: Key<&str>, state: ElementState, is_synthetic: bool) {
+        use Key::{Character, Named};
+        use NamedKey::*;
+        if is_synthetic || !self.active() || self.benchmark.is_some() {
+            return;
+        }
+        let down = state.is_pressed();
+        if self.ui != Ui::None && down && matches!(key, Named(Escape) | Character("p" | "P")) {
+            if self.menu.is_some() {
+                self.activate(Choice::Resume);
+            } else {
+                self.pause();
+            }
+        } else if let Some(selected) = self.menu {
+            if down {
+                match key {
+                    Character("r" | "R") => self.activate(Choice::Restart),
+                    Named(Enter | Space) => self.activate(selected),
+                    Named(ArrowDown | ArrowUp | Tab) => {
+                        self.menu = Some(match selected {
+                            Choice::Resume => Choice::Restart,
+                            Choice::Restart => Choice::Resume,
+                        })
+                    }
+                    _ => {}
+                }
+            }
+        } else {
+            let binding = match key {
+                Named(ArrowLeft) => "left",
+                Named(ArrowRight) => "right",
+                Named(ArrowUp) => "up",
+                Named(Space) => "space",
+                Character(ch) => ch,
+                _ => return,
+            };
+            self.controls.key(binding, down);
+        }
+    }
 }
 
 impl ApplicationHandler for App {
@@ -64,20 +108,13 @@ impl ApplicationHandler for App {
                 self.client.focus(active);
                 screen.window.request_redraw();
             }
-            WindowEvent::KeyboardInput { event, .. } if self.client.active() && !event.repeat => {
-                let key = match event.logical_key.as_ref() {
-                    Key::Named(NamedKey::ArrowLeft) => "left",
-                    Key::Named(NamedKey::ArrowRight) => "right",
-                    Key::Named(NamedKey::ArrowUp) => "up",
-                    Key::Named(NamedKey::Space) => "space",
-                    Key::Named(NamedKey::ArrowDown) => "down",
-                    Key::Named(NamedKey::Escape) => "escape",
-                    Key::Named(NamedKey::Enter) => "enter",
-                    Key::Named(NamedKey::Tab) => "tab",
-                    Key::Character(ch) => ch,
-                    _ => return,
-                };
-                self.client.key(key, event.state.is_pressed());
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } if !event.repeat => {
+                self.client
+                    .keyboard_input(event.logical_key.as_ref(), event.state, is_synthetic);
                 screen.window.request_redraw();
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -273,9 +310,8 @@ impl Screen {
         self.game.upload(&self.queue, client.game.frame());
         let viewport = self.viewport();
         let overlay = if let (Some(ui), Some(panel)) = (&mut self.overlay, client.panel()) {
-            let measured = client.benchmark.as_ref().is_some_and(|b| b.cpu.is_some());
             Some((
-                ui.prepare(&self.queue, panel, measured)?,
+                ui.prepare(&self.queue, panel, client.measuring())?,
                 viewport.panel(panel),
             ))
         } else {

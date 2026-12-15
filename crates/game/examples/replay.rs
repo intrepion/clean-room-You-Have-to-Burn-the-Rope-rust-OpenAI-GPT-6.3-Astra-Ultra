@@ -1,5 +1,5 @@
 //! The companion to web/compare.mjs. Guard equivalence separately from timing.
-use bellwake_game::{Game, replay_input};
+use bellwake_game::{Game, REPLAY_TICKS, replay_input};
 use std::{hint::black_box, time::Instant};
 
 fn main() {
@@ -8,7 +8,7 @@ fn main() {
         .unwrap_or_else(|| "31".to_string())
         .parse::<usize>()
         .expect("positive sample count");
-    let inputs = (0..240).map(replay_input).collect::<Vec<_>>();
+    let inputs = (0..REPLAY_TICKS).map(replay_input).collect::<Vec<_>>();
     let mut game = Game::new();
     let mut hash = 2166136261u32;
     let mut finish = 0;

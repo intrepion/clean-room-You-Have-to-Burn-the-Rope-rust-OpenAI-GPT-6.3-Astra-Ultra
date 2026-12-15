@@ -195,21 +195,23 @@ impl Client {
         self.active && self.menu.is_none()
     }
 
+    pub fn measuring(&self) -> bool {
+        self.benchmark.as_ref().is_some_and(Benchmark::measuring)
+    }
+
+    fn tenths(&self) -> u32 {
+        self.game.ticks() / 6
+    }
+
     pub fn panel(&self) -> Option<Panel> {
         if self.ui == Ui::None {
             return None;
         }
-        let tenths = self.game.ticks() / 6;
-        // Exercise the menu after the bell on each replay. The benchmark
-        // keeps advancing exactly the same simulation underneath every UI.
-        let selection =
-            self.benchmark
-                .as_ref()
-                .map_or(self.menu, |bench| match bench.intervals.len() % 240 {
-                    180..=209 => Some(Choice::Resume),
-                    210..=238 => Some(Choice::Restart),
-                    _ => None,
-                });
+        let tenths = self.tenths();
+        let selection = self
+            .benchmark
+            .as_ref()
+            .map_or(self.menu, Benchmark::selection);
         Some(match selection {
             Some(selected) => Panel::Menu { tenths, selected },
             None => Panel::Hud {
@@ -231,33 +233,6 @@ impl Client {
             self.game.advance(0, RESTART);
             self.game.pause();
             self.submicro = Duration::ZERO;
-        }
-    }
-
-    /// Key transitions only. The window filters keyboard auto-repeat.
-    pub fn key(&mut self, key: &str, down: bool) {
-        if !self.active || self.benchmark.is_some() {
-            return;
-        }
-        if let Some(selected) = self.menu {
-            if down {
-                match key {
-                    "escape" | "p" | "P" => self.activate(Choice::Resume),
-                    "r" | "R" => self.activate(Choice::Restart),
-                    "enter" | "space" => self.activate(selected),
-                    "down" | "up" | "tab" => {
-                        self.menu = Some(match selected {
-                            Choice::Resume => Choice::Restart,
-                            Choice::Restart => Choice::Resume,
-                        })
-                    }
-                    _ => {}
-                }
-            }
-        } else if self.ui != Ui::None && down && matches!(key, "escape" | "p" | "P") {
-            self.pause();
-        } else {
-            self.controls.key(key, down);
         }
     }
 
@@ -349,8 +324,9 @@ impl Client {
         };
         let state = if self.playing() { status } else { "Paused" };
         format!(
-            "Bellwake  |  {state}  |  {:.1}s  |  A/D move   Space jump   R restart",
-            self.game.ticks() as f64 / 60.0
+            "Bellwake  |  {state}  |  {}.{}s  |  A/D move   Space jump   R restart",
+            self.tenths() / 10,
+            self.tenths() % 10
         )
     }
 
@@ -364,6 +340,20 @@ impl Client {
 }
 
 impl Benchmark {
+    fn measuring(&self) -> bool {
+        self.cpu.is_some()
+    }
+
+    // Show the menu after the bell without pausing the replay underneath.
+    fn selection(&self) -> Option<Choice> {
+        let tick = self.intervals.len() as u32 % bellwake_game::REPLAY_TICKS;
+        match tick {
+            180..=209 => Some(Choice::Resume),
+            210.. if tick < bellwake_game::REPLAY_TICKS - 1 => Some(Choice::Restart),
+            _ => None,
+        }
+    }
+
     fn frame(&mut self, delta: Duration, game: &mut Game) -> Option<String> {
         if self.warmup > 0 {
             self.warmup -= 1;
