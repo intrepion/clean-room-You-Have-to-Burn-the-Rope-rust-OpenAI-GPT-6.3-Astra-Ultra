@@ -15,7 +15,7 @@ final class GameView: MTKView {
         queue = gpu.makeCommandQueue()!
         let library = gpu.makeDefaultLibrary()!
         let spec = MTLRenderPipelineDescriptor()
-        spec.vertexFunction = library.makeFunction(name: "quad")
+        spec.vertexFunction = library.makeFunction(name: "bellwakeVertex")
         spec.fragmentFunction = library.makeFunction(name: "sampleScene")
         spec.colorAttachments[0].pixelFormat = .bgra8Unorm
         pipeline = try! gpu.makeRenderPipelineState(descriptor: spec)
