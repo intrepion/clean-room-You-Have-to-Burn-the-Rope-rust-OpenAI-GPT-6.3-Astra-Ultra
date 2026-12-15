@@ -1,0 +1,33 @@
+[package]
+name = "bellwake-desktop"
+default-run = "bellwake"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cpu-time = "1"
+ureq = { version = "3.6", default-features = false, features = ["rustls", "json"] }
+serde_json = "1"
+bellwake-game.workspace = true
+gpui = { version = "0.3", optional = true }
+gpui_platform = { version = "0.3", features = ["wayland", "x11", "runtime_shaders", "font-kit"], optional = true }
+image = { version = "0.25", default-features = false, optional = true }
+pollster = { version = "1", optional = true }
+wgpu = { version = "31", optional = true }
+winit = { version = "0.30", optional = true }
+
+[features]
+default = ["wgpu"]
+wgpu = ["dep:wgpu", "dep:winit", "dep:pollster"]
+gpui = ["dep:gpui", "dep:gpui_platform", "dep:image"]
+
+[[bin]]
+name = "bellwake"
+path = "src/winit.rs"
+required-features = ["wgpu"]
+
+[[bin]]
+name = "bellwake-gpui"
+path = "src/gpui.rs"
+required-features = ["gpui"]

@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package bellwake.v1;
+
+service GameService {
+  rpc GetCapabilities(GetCapabilitiesRequest) returns (GetCapabilitiesResponse);
+}
+
+message GetCapabilitiesRequest {}
+
+message GetCapabilitiesResponse {
+  uint32 api_version = 1;
+  // Stable public identifier for the database that backs this server.
+  string server_id = 2;
+  // Unknown names must be ignored. Omitted means no features are enabled.
+  repeated string enabled_features = 3;
+}

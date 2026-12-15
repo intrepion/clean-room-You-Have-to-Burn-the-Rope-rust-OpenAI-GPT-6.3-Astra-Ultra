@@ -1,0 +1,5 @@
+node_modules/
+.astro/
+dist/
+public/bellwake.wasm
+public/*-LICENSE.txt

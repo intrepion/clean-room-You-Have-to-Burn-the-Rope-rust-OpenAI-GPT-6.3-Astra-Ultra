@@ -1,0 +1,74 @@
+---
+import "@fontsource/pixelify-sans/latin-700.css";
+import "@fontsource/space-grotesk/latin-500.css";
+import "../style.css";
+const path = {
+  sound: "M11 5L6 9H3v6h3l5 4z M15 9q3 3 0 6 M18 5q7 7 0 14",
+  mute: "M11 5L6 9H3v6h3l5 4z M16 10l5 5m0-5l-5 5",
+  pause: "M8 5v14 M16 5v14",
+  play: "M7 5v14l12-7z",
+  expand: "M4 10V4h6 M14 4h6v6 M20 14v6h-6 M10 20H4v-6",
+  collapse: "M10 4v6H4 M20 10h-6V4 M14 20v-6h6 M4 14h6v6",
+};
+const actions = [
+  ["audio", "Mute", "sound", "mute", "M"],
+  ["pause", "Pause", "pause", "play", "P"],
+  ["zoom", "Fullscreen", "expand", "collapse", "F"],
+] as const;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+    <meta name="theme-color" content="#100f22"/>
+    <title>Bellwake · Wake the sky whale</title>
+    <link rel="icon" href="/bell.svg"/>
+    <link rel="preload" href="/bellwake.wasm" as="fetch" type="application/wasm" crossorigin="anonymous"/>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1><img alt="" src="/bell.svg" width="44" height="44"/>Bellwake</h1>
+        <span id="connection">Offline</span>
+        <div class="tools">
+          <div class="clock">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m7 2 2-2m-9 8 3-4"/>
+            </svg>
+            <time aria-label="Run time">00:00.00</time>
+          </div>
+          {actions.map(([id,label,icon,alternate,key]) => (
+            <button id={id} aria-label={label} title={label+" ("+key+")"} disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={path[icon]}/><path d={path[alternate]}/>
+              </svg>
+            </button>
+          ))}
+        </div>
+      </header>
+      <div class="stage">
+        <canvas aria-label="Bellwake" aria-describedby="goal keys" width="480" height="270"></canvas>
+        <div id="overlay" role="status"><span>Loading…</span></div>
+      </div>
+      <div class="info">
+        <div id="goal" role="status">Ring the bell to wake the sky whale.</div>
+        <div id="keys">
+          <span><kbd>←</kbd><kbd>→</kbd>Move</span>
+          <span><kbd>Space</kbd>Jump</span>
+          <button id="restart" aria-label="Restart"><kbd>R</kbd>Restart</button>
+        </div>
+      </div>
+      <div class="touch">
+        <button data-key="1" aria-label="Move left">←</button>
+        <button data-key="2" aria-label="Move right">→</button>
+        <button data-key="4">Jump</button>
+      </div>
+      <noscript>Enable JavaScript and WebAssembly to play Bellwake.</noscript>
+    </main>
+    <script>
+      import { start } from "../play";
+      start(import.meta.env.PUBLIC_BELLWAKE_SERVER);
+    </script>
+  </body>
+</html>

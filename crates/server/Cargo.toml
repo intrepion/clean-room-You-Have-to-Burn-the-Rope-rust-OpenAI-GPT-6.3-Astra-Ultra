@@ -1,0 +1,30 @@
+[package]
+name = "bellwake-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+buffa = { version = "0.9.2", features = ["json"] }
+connectrpc = { version = "0.10", default-features = false, features = ["axum", "json"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
+tower-http = { version = "0.7", features = ["cors"] }
+
+[build-dependencies]
+connectrpc-build = "0.10"
+protox = "0.10"
+
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support", "async_tokio"] }
+http-body-util = "0.1"
+redb = "5.0"
+serde_json = "1"
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+
+[[bench]]
+name = "alternatives"
+harness = false

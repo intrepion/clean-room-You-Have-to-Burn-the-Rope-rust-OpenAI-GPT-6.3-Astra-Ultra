@@ -1,2 +1,81 @@
-# clean-room-You-Have-to-Burn-the-Rope-rust-OpenAI-GPT-6.3-Astra-Ultra
-https://en.wikipedia.org/wiki/You_Have_to_Burn_the_Rope
+# Bellwake
+
+Climb five floating islands and jump into the bronze bell to wake a sleeping
+sky whale. Bellwake is an original, single-room pixel platformer. It uses
+one Rust simulation and renderer across web, desktop, iOS and Android.
+All play and timing work without a game server.
+
+![The keeper at the first island, a sleeping blue sky whale and a bell above the clouds](docs/bellwake.png)
+
+## Play in a browser
+
+Use [stable Rust](https://rustup.rs/), [Node.js 26 LTS](https://nodejs.org/en/about/previous-releases)
+and npm. From the repo root run the following.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cd web
+npm ci
+npm run dev
+```
+
+Open [localhost:4321](http://localhost:4321). Start moving to begin the
+clock. A fall sends the keeper back to the starting island and the clock
+keeps running. Losing focus pauses play. The clock stops when the bell rings.
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | ← / → or A / D | Hold an arrow |
+| Jump | Space, W or ↑ | Tap Jump |
+| Restart | R | Restart |
+
+On the web, use P to pause, M for sound and F for fullscreen where supported.
+For a static site run `npm run build` and serve `web/dist/` at the site
+root over HTTP. The Astro scripts compile the Wasm module before each
+build or dev launch. Restart the dev command after Rust changes.
+
+## Run locally on other platforms
+
+| Platform | Start here |
+| --- | --- |
+| [Windows, macOS, Linux](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop` |
+| [Alternative GPUI window](crates/desktop/README.md) | `cargo run --release -p bellwake-desktop --no-default-features --features gpui` |
+| [iOS with Swift and Metal](ios/README.md) | On an Apple silicon Mac run `ios/prepare.sh` and open the generated Xcode project |
+| [Android with Kotlin](android/README.md) | Install the SDK, NDK and Rust targets, then run `./gradlew assembleDebug` in `android/` |
+
+## Optional server
+
+`cargo run -p bellwake-server` starts Axum and ConnectRPC at
+`127.0.0.1:8080`. SQLite stores a public installation ID.
+[Opt in to discovery](docs/online.md) on each client. Saves, speedrun
+leaderboards, multiplayer and voice chat are future work.
+
+## Test and compare
+
+```sh
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo test --locked --workspace --all-targets --all-features
+cd web
+npm ci
+npx playwright install chromium
+npm run check
+npm test
+npm run bench
+```
+
+The full workspace build includes both desktop stacks and needs their
+[platform prerequisites](crates/desktop/README.md). For a lightweight
+gameplay check use `cargo test -p bellwake-game`. Browser tests can use
+`CHROMIUM` to select an existing executable. See the platform guides for
+Swift and Kotlin host checks.
+
+[Performance results and benchmark recipes](docs/performance.md) cover
+native and Wasm frames, both desktop windows, Connect dispatch and two
+storage engines. The [release scope](docs/bellwake.md),
+[glossary](GLOSSARY.md) and [decisions](docs/adr/) describe the game and
+architecture.
+
+The implementation and procedural pixel art are original and released
+under the [MIT license](LICENSE). The site bundles Pixelify Sans and Space
+Grotesk with their SIL Open Font Licenses.
