@@ -24,6 +24,11 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable --no-self-update
+      # The repeated repository name in the checkout path puts some DLLs
+      # beyond the Windows linker's path limit. Share a shorter path across steps.
+      - name: Shorten Cargo output paths on Windows
+        if: runner.os == 'Windows'
+        run: '"CARGO_TARGET_DIR=$env:RUNNER_TEMP\bellwake-target" >> $env:GITHUB_ENV'
       - name: Install Linux window and font libraries
         if: runner.os == 'Linux'
         run: |

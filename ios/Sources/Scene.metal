@@ -6,7 +6,7 @@ struct Vertex {
     float2 uv;
 };
 
-vertex Vertex quad(uint i [[vertex_id]]) {
+vertex Vertex bellwakeVertex(uint i [[vertex_id]]) {
     float2 uv = float2(float(i & 1), float(i >> 1));
     return {float4(uv * float2(2, -2) + float2(-1, 1), 0, 1), uv};
 }

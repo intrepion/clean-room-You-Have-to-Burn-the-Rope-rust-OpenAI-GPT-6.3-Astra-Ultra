@@ -22,6 +22,13 @@ fonts. See the [native workflow](../../.github/workflows/native.yml) for
 Ubuntu build packages. Use Xcode on macOS or MSVC Build Tools with the
 Windows SDK on Windows.
 
+For a deep Windows checkout, set a short Cargo output path in PowerShell
+before building. This avoids linker errors when a generated DLL path is too long.
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'bellwake-target'
+```
+
 The timer and menu panels below are actual adapter output. From left to
 right they show egui, GPUI, Iced and Slint on Linux.
 
