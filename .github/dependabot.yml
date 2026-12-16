@@ -3,7 +3,9 @@ version: 2
 # for package managers while allowing automatic fixes for known advisories.
 updates:
   - package-ecosystem: cargo
-    directory: /
+    directories:
+      - /
+      - "/clients/desktop-*"
     schedule:
       interval: daily
     open-pull-requests-limit: 0

@@ -532,26 +532,80 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 name = "bellwake-desktop"
 version = "0.1.0"
 dependencies = [
+ "bellwake-desktop-core",
+ "bellwake-desktop-egui",
+ "bellwake-desktop-gpui",
+ "bellwake-desktop-iced",
+ "bellwake-desktop-raw",
+ "bellwake-desktop-slint",
+ "winit",
+]
+
+[[package]]
+name = "bellwake-desktop-core"
+version = "0.1.0"
+dependencies = [
  "bellwake-game",
  "cpu-time",
+ "libc",
+ "pollster 1.0.3",
+ "serde_json",
+ "ureq",
+ "wgpu 31.0.1",
+ "windows-sys 0.61.2",
+ "winit",
+]
+
+[[package]]
+name = "bellwake-desktop-egui"
+version = "0.1.0"
+dependencies = [
+ "bellwake-desktop-core",
  "dream-soft-render",
+]
+
+[[package]]
+name = "bellwake-desktop-gpui"
+version = "0.1.0"
+dependencies = [
+ "bellwake-desktop-core",
  "font8x8",
  "gpui",
+]
+
+[[package]]
+name = "bellwake-desktop-iced"
+version = "0.1.0"
+dependencies = [
+ "bellwake-desktop-core",
  "iced_renderer",
  "iced_runtime",
  "iced_widget",
- "pollster 1.0.3",
- "serde_json",
- "slint",
  "tiny-skia 0.11.4",
- "ureq",
- "wgpu 31.0.1",
- "winit",
+]
+
+[[package]]
+name = "bellwake-desktop-raw"
+version = "0.1.0"
+dependencies = [
+ "bellwake-desktop-core",
+ "font8x8",
+]
+
+[[package]]
+name = "bellwake-desktop-slint"
+version = "0.1.0"
+dependencies = [
+ "bellwake-desktop-core",
+ "slint",
 ]
 
 [[package]]
 name = "bellwake-game"
 version = "0.1.0"
+dependencies = [
+ "proptest",
+]
 
 [[package]]
 name = "bellwake-mobile"

@@ -15,3 +15,18 @@ done
 (cd web && npm audit --package-lock-only --ignore-scripts --audit-level=moderate)
 cargo audit --deny unsound --deny yanked
 cargo deny --locked --all-features check advisories sources
+
+for client in clients/desktop-*; do
+    [ -d "$client" ] || continue
+    printf 'Checking %s\n' "$client" >&2
+    for file in Cargo.toml Cargo.lock; do
+        if [ ! -f "$client/$file" ]; then
+            echo "Missing $client/$file" >&2
+            exit 1
+        fi
+    done
+    cargo deny --locked --all-features --config deny.toml \
+        --manifest-path "$client/Cargo.toml" check advisories sources
+    # Reuse the advisory database just refreshed by the root audit.
+    cargo audit --no-fetch --file "$client/Cargo.lock" --deny unsound --deny yanked
+done

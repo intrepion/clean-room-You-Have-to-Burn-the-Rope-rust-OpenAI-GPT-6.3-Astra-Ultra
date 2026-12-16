@@ -1,4 +1,4 @@
-use super::{Choice, Panel, PanelRenderer};
+use bellwake_desktop_core::ui::{Adapter, Choice, Panel, PanelRenderer, Ui as Mode};
 use slint::{
     ComponentHandle, PhysicalSize, SharedPixelBuffer,
     platform::{
@@ -84,14 +84,19 @@ impl Platform for Offscreen {
     }
 }
 
-pub(super) struct Renderer {
+pub const ADAPTER: Adapter = Adapter {
+    ui: Mode::Slint,
+    create: || Ok(Box::new(Renderer::new()?)),
+};
+
+struct Renderer {
     window: Rc<MinimalSoftwareWindow>,
     overlay: Overlay,
     pixels: SharedPixelBuffer<PremultipliedRgbaColor>,
 }
 
 impl Renderer {
-    pub(super) fn new() -> Result<Self, String> {
+    fn new() -> Result<Self, String> {
         PLATFORM.with(Clone::clone)?;
         let overlay = Overlay::new().map_err(|e| e.to_string())?;
         overlay.show().map_err(|e| e.to_string())?;

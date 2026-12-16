@@ -1,4 +1,4 @@
-use super::{Choice, Panel, PanelRenderer};
+use bellwake_desktop_core::ui::{Adapter, Choice, Panel, PanelRenderer, Ui as Mode};
 use dream_soft_render::{
     SoftwareRenderer,
     egui_adapter::{
@@ -12,13 +12,18 @@ const CREAM: Color32 = Color32::from_rgb(0xff, 0xf2, 0xd6);
 const GOLD: Color32 = Color32::from_rgb(0xff, 0xcf, 0x67);
 const LAVENDER: Color32 = Color32::from_rgb(0x43, 0x38, 0x65);
 
-pub(super) struct Renderer {
+pub const ADAPTER: Adapter = Adapter {
+    ui: Mode::Egui,
+    create: || Ok(Box::new(Renderer::new()?)),
+};
+
+struct Renderer {
     context: egui::Context,
     rasterizer: SoftwareRenderer,
 }
 
 impl Renderer {
-    pub(super) fn new() -> Result<Self, String> {
+    fn new() -> Result<Self, String> {
         Ok(Self {
             context: egui::Context::default(),
             rasterizer: SoftwareRenderer::default(),

@@ -34,9 +34,20 @@ fn an_unreachable_server_leaves_local_play_enabled() {
 }
 
 #[test]
-fn a_connect_reply_updates_the_status_without_restarting_the_run() {
+fn only_supported_connect_replies_mark_the_running_client_online() {
+    for (status, body, expected) in [
+        ("200 OK", r#"{"apiVersion":1}"#, true),
+        ("200 OK", r#"{"apiVersion":2}"#, false),
+        ("200 OK", "{", false),
+        ("302 Found", r#"{"apiVersion":1}"#, false),
+    ] {
+        check_discovery(status, body, expected);
+    }
+}
+
+fn check_discovery(status: &str, body: &str, expected: bool) {
     use std::{
-        io::{Read, Write},
+        io::{ErrorKind, Read, Write},
         net::TcpListener,
         thread,
         time::{Duration, Instant},
@@ -78,14 +89,32 @@ fn a_connect_reply_updates_the_status_without_restarting_the_run() {
             .to_ascii_lowercase()
             .contains("connect-protocol-version: 1\r\n")
     );
-    stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"apiVersion\":1}").unwrap();
-    while !client.title().contains("Online") {
-        assert!(
-            start.elapsed() < Duration::from_secs(3),
-            "server status stayed offline"
-        );
+    let response = format!(
+        "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(response.as_bytes()).unwrap();
+    // Rejecting a redirect can close the socket with unread body bytes.
+    // In that case the server may see a reset instead of EOF.
+    match stream.read(&mut [0]) {
+        Ok(0) => {}
+        Err(e) if status == "302 Found" && e.kind() == ErrorKind::ConnectionReset => {}
+        other => panic!("unexpected connection close for {status}: {other:?}"),
+    }
+    let deadline = Instant::now()
+        + if expected {
+            Duration::from_secs(2)
+        } else {
+            Duration::from_millis(50)
+        };
+    while !client.title().contains("Online") && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(5));
     }
+    assert_eq!(
+        client.title().contains("Online"),
+        expected,
+        "{status}, {body}"
+    );
     assert_eq!(client.game.ticks(), 6);
 }
 
@@ -198,7 +227,12 @@ fn explicit_none_disables_the_overlay() {
     let bare = Client::from_args(&["--ui", "none"]).unwrap();
     assert_eq!(bare.ui, Ui::None);
     assert_eq!(bare.panel(), None);
-    assert!(bare.ui.renderer().unwrap().is_none());
+    assert!(
+        bare.ui
+            .renderer(bellwake_desktop::ADAPTERS)
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]
@@ -207,4 +241,71 @@ fn invalid_ui_selections_are_rejected() {
     assert!(Client::from_args(&["--ui", "unknown"]).is_err());
     assert!(Client::from_args(&["--ui", "raw", "--ui", "none"]).is_err());
     assert!(Client::from_args(&["--ui"]).is_err());
+}
+
+#[test]
+fn headless_check_exercises_the_default_overlay_and_a_complete_replay() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_bellwake"))
+        .arg("--verify-replay")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let summary = String::from_utf8(output.stdout).unwrap();
+    assert!(summary.contains("ui=raw frames=240 finish_ticks=167 reset_ticks=0"));
+    assert!(summary.contains("ui_updates=30"));
+    assert!(summary.contains("pixel_hash="));
+}
+
+#[test]
+fn held_jump_is_not_retriggered_by_repeat_or_an_unbound_key() {
+    let mut keys = Controls::default();
+    keys.key("W", true);
+    assert_eq!(keys.sample(), 4);
+    keys.key("W", true);
+    keys.key("W", false);
+    keys.key("unbound", true);
+    assert_eq!(keys.sample(), 0);
+}
+
+#[test]
+fn invalid_benchmark_requests_never_open_a_window() {
+    for args in [
+        &["--bench", "0"][..],
+        &["--bench", "-1"],
+        &["--bench", "1000001"],
+        &["--bench", "240", "--bench", "480"],
+    ] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_bellwake"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("Usage: bellwake"));
+    }
+}
+
+#[test]
+fn timed_replay_ignores_live_input_focus_and_pause_actions() {
+    use bellwake_desktop::{
+        Client,
+        ui::{Panel, Ui},
+    };
+    let mut client = Client::from_args(&["--bench", "240"]).unwrap();
+    client.hover(Some((180., 20.)));
+    client.press(0.2);
+    client.focus(false);
+    assert!(client.playing());
+    assert_eq!(client.controls.sample(), 0);
+    assert_eq!(
+        client.panel(),
+        Some(Panel::Hud {
+            tenths: 0,
+            hovered: false
+        })
+    );
+    assert!(Ui::Raw.renderer(&[]).is_err());
 }

@@ -12,7 +12,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Ok(value) => {
             let uri = value.parse::<Uri>()?;
             if !matches!(uri.scheme_str(), Some("http" | "https"))
-                || uri.host().is_none()
+                || uri.host().is_none_or(str::is_empty)
+                || value.contains(['@', '#', ','])
                 || uri.path() != "/"
                 || uri.query().is_some()
             {

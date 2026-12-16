@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "bellwake-desktop-egui"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[profile.dev]
+debug = 0
+
+[dependencies]
+bellwake-desktop-core = { path = "../../crates/desktop-core" }
+dream-soft-render = { version = "2", features = ["egui"] }

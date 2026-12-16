@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "bellwake-desktop-iced"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[profile.dev]
+debug = 0
+
+[dependencies]
+bellwake-desktop-core = { path = "../../crates/desktop-core" }
+iced_runtime = { version = "0.14" }
+iced_widget = { version = "0.14.2" }
+iced_renderer = { version = "0.14", features = ["tiny-skia", "fira-sans", "wayland", "x11"] }
+tiny-skia = { version = "0.11", default-features = false, features = ["std"] }

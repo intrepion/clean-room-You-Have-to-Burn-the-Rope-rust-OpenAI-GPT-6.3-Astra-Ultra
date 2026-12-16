@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "bellwake-desktop-slint"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[profile.dev]
+debug = 0
+
+[dependencies]
+bellwake-desktop-core = { path = "../../crates/desktop-core" }
+slint = { version = "~1.19.1", default-features = false, features = ["std", "compat-1-18", "renderer-software"] }

@@ -10,7 +10,8 @@
     "check": "astro check",
     "build": "npm run wasm && astro build",
     "preview": "astro preview",
-    "test": "npm run build && node --test tests/*.test.mjs"
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "coverage": "npm run wasm && node tests/coverage.mjs"
   },
   "dependencies": {
     "@fontsource/space-grotesk": "5.3.1",
@@ -19,6 +20,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3",
     "playwright": "1.66.0",
     "typescript": "6.0.3"
   },

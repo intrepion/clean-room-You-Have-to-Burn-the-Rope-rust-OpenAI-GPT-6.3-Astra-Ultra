@@ -20,13 +20,22 @@ while read -r _ oid remote_ref _; do
     printf 'Checking dependencies for %s (%s)\n' "$remote_ref" "$commit" >&2
     mkdir "$snapshot"
 
-    # Exclude the pushed scripts, .cargo/config.toml and .npmrc.
+    # Read the workspaces from this tip. Older commits only have the root.
     set -- Cargo.toml Cargo.lock crates web/package.json web/package-lock.json
+    git ls-tree --name-only "$commit" -- clients/ > "$tmp/clients"
+    while IFS= read -r client; do
+        case "$client" in
+            clients/desktop-*) set -- "$@" "$client" "$client/Cargo.toml" "$client/Cargo.lock" ;;
+        esac
+    done < "$tmp/clients"
     policy=$(git ls-tree --name-only "$commit" -- deny.toml)
     if [ -n "$policy" ]; then
         set -- "$@" deny.toml
     fi
-    git archive --format=tar -o "$tmp/inputs.tar" "$commit" -- "$@"
+    # Cargo Deny runs metadata from each workspace. Never load pushed
+    # toolchain overrides, Cargo configuration or npm configuration.
+    git archive --format=tar -o "$tmp/inputs.tar" "$commit" -- "$@" \
+        ':(exclude,glob)**/.cargo/**' ':(exclude,glob)**/rust-toolchain*' ':(exclude,glob)**/.npmrc'
     tar -xf "$tmp/inputs.tar" -C "$snapshot"
     links=$(find "$snapshot" -type l -print)
     if [ -n "$links" ]; then

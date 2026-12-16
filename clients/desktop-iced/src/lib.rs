@@ -1,4 +1,4 @@
-use super::{Choice, Panel, PanelRenderer};
+use bellwake_desktop_core::ui::{Adapter, Choice, Panel, PanelRenderer, Ui as Mode};
 use iced_renderer::{
     Renderer as IcedRenderer,
     core::{
@@ -67,7 +67,12 @@ fn view(panel: Panel) -> Element<'static, (), Theme, IcedRenderer> {
     }
 }
 
-pub(super) struct Renderer {
+pub const ADAPTER: Adapter = Adapter {
+    ui: Mode::Iced,
+    create: || Ok(Box::new(Renderer::new()?)),
+};
+
+struct Renderer {
     renderer: IcedRenderer,
     cache: Cache,
     mask: Option<Mask>,
@@ -75,7 +80,7 @@ pub(super) struct Renderer {
 }
 
 impl Renderer {
-    pub(super) fn new() -> Result<Self, String> {
+    fn new() -> Result<Self, String> {
         let font = Font {
             weight: Weight::Bold,
             ..Font::DEFAULT

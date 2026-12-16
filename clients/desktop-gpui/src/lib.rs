@@ -1,4 +1,4 @@
-use super::{Choice, Panel, PanelRenderer};
+use bellwake_desktop_core::ui::{Adapter, Choice, Panel, PanelRenderer, Ui as Mode};
 use font8x8::{BASIC_FONTS, UnicodeFonts};
 use gpui::{
     Bounds, Div, HeadlessAppContext, NoopTextSystem, Quad, Rgba, Window, WindowHandle, canvas, div,
@@ -11,14 +11,19 @@ const CREAM: u32 = 0xfff2d6;
 const GOLD: u32 = 0xffcf67;
 const LAVENDER: u32 = 0x433865;
 
-pub(super) struct Renderer {
+pub const ADAPTER: Adapter = Adapter {
+    ui: Mode::Gpui,
+    create: || Ok(Box::new(Renderer::new()?)),
+};
+
+struct Renderer {
     app: HeadlessAppContext,
     window: WindowHandle<Overlay>,
     pixels: Vec<u8>,
 }
 
 impl Renderer {
-    pub(super) fn new() -> Result<Self, String> {
+    fn new() -> Result<Self, String> {
         // GPUI's headless platform lays out the panel without a native window,
         // second graphics device or event loop. The menu is the larger panel.
         let initial = Panel::Menu {

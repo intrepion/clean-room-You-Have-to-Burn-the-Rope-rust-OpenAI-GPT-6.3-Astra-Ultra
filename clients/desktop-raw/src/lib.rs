@@ -1,6 +1,6 @@
 //! Hand-painted pixels for the cached wgpu overlay. The only font input is
 //! the same 8×8 bitmap data used by the GPUI adapter.
-use super::{Choice, Panel, PanelRenderer};
+use bellwake_desktop_core::ui::{Adapter, Choice, Panel, PanelRenderer, Ui as Mode};
 use font8x8::{BASIC_FONTS, UnicodeFonts};
 
 type Color = [u8; 4];
@@ -9,8 +9,13 @@ const CREAM: Color = [0xff, 0xf2, 0xd6, 255];
 const GOLD: Color = [0xff, 0xcf, 0x67, 255];
 const LAVENDER: Color = [0x43, 0x38, 0x65, 255];
 
+pub const ADAPTER: Adapter = Adapter {
+    ui: Mode::Raw,
+    create: || Ok(Box::new(Renderer::default())),
+};
+
 #[derive(Default)]
-pub(super) struct Renderer {
+struct Renderer {
     pixels: Vec<Color>,
     stride: usize,
 }

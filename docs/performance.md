@@ -2,8 +2,9 @@
 
 A frame at 60 Hz has 16.67 ms available for the whole application. Start with
 the same inputs and compare one change at a time. These are local baselines
-from an Apple M1 Pro running aarch64 Linux on 2026-12-15 with Rust 1.100.1
-and Node 26.14.0. They describe this host, build and workload.
+from an Apple M1 Pro running aarch64 Linux with Rust 1.100.1 and Node
+26.14.0. The standalone desktop results are from 2026-12-16. Earlier
+measurements are from 2026-12-15. They describe this host, build and workload.
 
 ## Simulation and pixels
 
@@ -39,7 +40,63 @@ default command again to restore the normal web artifact.
 
 ## Desktop presentation
 
-### Default raw UI and four frameworks
+### Standalone clients
+
+Run the [comparison harness](../crates/desktop/README.md#comparing-presentation-costs)
+from the repository root. Each client uses its own lockfile.
+
+```sh
+python3 benchmarks/compare.py controlled --audit
+python3 benchmarks/compare.py independent --clean --verify-only --audit
+```
+
+All six release binaries used wgpu 31.0.1 and winit 0.30.13 with matching
+graphics features. They finished at tick 167, reset on the last input and
+produced the same rolling game-pixel hash (`3757876420`). The display runs
+used the GL backend on Wayland with a 1474×1852 surface. Each column below
+is the median of three runs with 30 warmup and 480 measured frames each.
+The harness rotated the starting client between passes. Each overlay
+repainted 60 times per pass.
+
+| Client | p50 (ms) | p95 (ms) | CPU (ms/frame) | Paint (µs/update) | Startup (ms) | Peak RSS (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| none | 8.317 | 9.547 | 0.441 | — | 40.95 | 115.2 |
+| raw | 8.317 | 9.389 | 0.485 | 12.89 | 38.64 | 117.0 |
+| GPUI | 8.318 | 9.209 | 0.479 | 111.87 | 42.60 | 120.5 |
+| egui | 8.312 | 9.318 | 0.491 | 202.10 | 38.41 | 119.8 |
+| Slint | 8.321 | 9.452 | 0.451 | 175.76 | 54.73 | 125.2 |
+| Iced | 8.314 | 9.284 | 0.477 | 176.14 | 45.90 | 119.5 |
+
+Raw painted the panels fastest on this machine. The longest mean paint
+cost, 202.10 µs for egui, applied to only one frame in eight. All median
+frame intervals fell within 0.009 ms of each other and include display
+pacing. Process CPU ranges overlapped across all six clients. These
+measurements give little evidence of a difference in gameplay frame rate.
+
+The **active** count includes external normal and build dependencies for
+this target. **Locked** includes all external packages in the client's
+lockfile. Each name and version counts once. For example, the Slint
+lockfile also contains wgpu 30.0.2, which was inactive on this target.
+An adapter can add and remove dependencies at the same time. egui added
+29 packages relative to raw and removed the bitmap font library.
+
+| Client | Active | Locked | Executable (MiB) | Clean build (s) | Binary rebuild (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| none | 150 | 318 | 15.60 | 35.71 | 0.87 |
+| raw | 151 | 319 | 15.60 | 37.12 | 0.92 |
+| GPUI | 348 | 575 | 25.03 | 69.61 | 1.50 |
+| egui | 179 | 347 | 20.26 | 47.51 | 1.09 |
+| Slint | 268 | 539 | 23.51 | 55.02 | 1.36 |
+| Iced | 206 | 365 | 19.28 | 45.12 | 1.25 |
+
+Each size comes from a fresh release build. Build timings are single
+observations with `CARGO_BUILD_JOBS=8` and packages already downloaded.
+Each client started with a new target directory and compiler wrappers
+disabled. The binary rebuild recompiled and linked the executable with
+its dependencies cached. Small differences between builds can come from
+OS caching, background activity or thermal conditions.
+
+### Earlier combined launcher with a raw overlay
 
 The [six-mode comparison](../crates/desktop/README.md#comparing-presentation-costs)
 used one all-features release binary on Wayland on the M1 Pro described

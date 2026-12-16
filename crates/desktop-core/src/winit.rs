@@ -1,6 +1,6 @@
 use crate::{
     Client,
-    ui::{Choice, Panel, PanelRenderer, Ui, Viewport},
+    ui::{Adapter, Choice, Panel, PanelRenderer, Ui, Viewport},
 };
 use bellwake_game::{HEIGHT, WIDTH};
 use std::{
@@ -20,15 +20,24 @@ use winit::{
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 struct App {
+    started: Instant,
     client: Client,
+    renderer: Option<Box<dyn PanelRenderer>>,
     screen: Option<Screen>,
     cursor: Option<(f32, f32)>,
     failure: Option<Box<dyn Error>>,
 }
 
-pub fn run(default_ui: Ui) -> Result<()> {
+pub fn run(default_ui: Ui, adapters: &[Adapter]) -> Result<()> {
+    let started = Instant::now();
+    if std::env::args().skip(1).eq(["--verify-replay"]) {
+        return crate::verify_replay(default_ui, adapters);
+    }
+    let client = Client::launch(default_ui)?;
     let mut app = App {
-        client: Client::launch(default_ui)?,
+        started,
+        renderer: client.ui.renderer(adapters)?,
+        client,
         screen: None,
         cursor: None,
         failure: None,
@@ -86,7 +95,7 @@ impl ApplicationHandler for App {
         if self.screen.is_some() {
             return;
         }
-        match pollster::block_on(Screen::new(events, self.client.ui)) {
+        match pollster::block_on(Screen::new(events, self.renderer.take())) {
             Ok(screen) => {
                 screen.window.request_redraw();
                 self.screen = Some(screen);
@@ -157,8 +166,14 @@ impl ApplicationHandler for App {
             WindowEvent::Occluded(false) => screen.window.request_redraw(),
             WindowEvent::RedrawRequested => match screen.draw(&mut self.client) {
                 Ok(Some(report)) => {
+                    let first = screen
+                        .first_present
+                        .expect("benchmark presents warmup frames");
+                    let startup_ms = first.duration_since(self.started).as_secs_f64() * 1000.;
+                    let peak = crate::metrics::peak_rss_kib()
+                        .map_or_else(|| "unavailable".to_owned(), |kib| kib.to_string());
                     println!(
-                        "wgpu ui={} {report}",
+                        "wgpu ui={} {report} startup_ms={startup_ms:.3} peak_rss_kib={peak}",
                         format!("{:?}", self.client.ui).to_lowercase()
                     );
                     events.exit();
@@ -175,6 +190,8 @@ impl ApplicationHandler for App {
 }
 
 struct Screen {
+    first_present: Option<Instant>,
+    gpu: wgpu::AdapterInfo,
     window: Arc<Window>,
     instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
@@ -187,7 +204,10 @@ struct Screen {
 }
 
 impl Screen {
-    async fn new(events: &ActiveEventLoop, ui: Ui) -> Result<Self> {
+    async fn new(
+        events: &ActiveEventLoop,
+        renderer: Option<Box<dyn PanelRenderer>>,
+    ) -> Result<Self> {
         let attrs = Window::default_attributes()
             .with_title("Bellwake")
             .with_inner_size(LogicalSize::new((WIDTH * 2) as u32, (HEIGHT * 2) as u32));
@@ -235,7 +255,7 @@ impl Screen {
         });
         let layer = |label, size| Layer::new(&device, &pipeline, config.format, label, size);
         let game = layer("Bellwake frame", (WIDTH, HEIGHT));
-        let overlay = ui.renderer()?.map(|renderer| Overlay {
+        let overlay = renderer.map(|renderer| Overlay {
             renderer,
             hud: layer("HUD", Panel::HUD_SIZE),
             menu: layer("Pause menu", Panel::MENU_SIZE),
@@ -244,6 +264,8 @@ impl Screen {
             painting: Duration::ZERO,
         });
         Ok(Self {
+            first_present: None,
+            gpu: adapter.get_info(),
             window,
             instance,
             surface,
@@ -301,7 +323,12 @@ impl Screen {
                 .map_or((0, Duration::ZERO), |ui| (ui.updates, ui.painting));
             let avg = elapsed.as_secs_f64() * 1e6 / updates.max(1) as f64;
             return Ok(Some(format!(
-                "{report} ui_updates={updates} mean_ui_paint_us={avg:.2}"
+                "{report} ui_updates={updates} mean_ui_paint_us={avg:.2} surface={}x{} gpu={:?}-{:x}-{:x}",
+                self.config.width,
+                self.config.height,
+                self.gpu.backend,
+                self.gpu.vendor,
+                self.gpu.device
             )));
         }
         if let Some(title) = client.updated_title(now) {
@@ -340,6 +367,8 @@ impl Screen {
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         self.queue.present(frame);
+        // The first successful presentation includes initialization and the first upload.
+        self.first_present.get_or_insert_with(Instant::now);
         if reconfigure {
             self.resize(self.window.inner_size());
         } else if client.playing() {

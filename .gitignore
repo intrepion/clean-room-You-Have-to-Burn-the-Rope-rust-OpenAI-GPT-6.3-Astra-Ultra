@@ -1,4 +1,8 @@
 /target/
+/clients/desktop-*/target/
+/benchmarks/__pycache__/
+/scripts/quality/__pycache__/
+/android/__pycache__/
 *.sqlite*
 *.db
 .DS_Store

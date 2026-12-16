@@ -1,0 +1,20 @@
+[package]
+name = "bellwake-desktop-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bellwake-game.workspace = true
+cpu-time = "1"
+ureq = { version = "3.6", default-features = false, features = ["rustls", "json"] }
+serde_json = "1"
+pollster = "1"
+wgpu = "31"
+winit = "0.30"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
