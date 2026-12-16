@@ -94,7 +94,7 @@ export async function start(server?: string) {
     });
   let game: Game;
   try {
-    const res = await fetch("/bellwake.wasm");
+    const res = await fetch("./bellwake.wasm");
     if (!res.ok) throw Error("Missing WebAssembly module");
     const { instance } = await WebAssembly.instantiate(
       await res.arrayBuffer(),

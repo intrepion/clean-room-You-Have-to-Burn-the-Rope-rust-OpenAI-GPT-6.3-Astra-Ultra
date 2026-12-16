@@ -20,7 +20,21 @@ async function openGame(t, options = {}) {
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${server.port}/`);
+  const url = new URL(
+    process.env.BELLWAKE_BASE || "/",
+    `http://127.0.0.1:${server.port}`,
+  );
+  page.on("response", (response) => {
+    const asset = new URL(response.url());
+    if (
+      asset.origin === url.origin &&
+      (!asset.pathname.startsWith(url.pathname) || response.status() >= 400)
+    ) {
+      errors.push(`${response.status()} ${asset.pathname}`);
+    }
+  });
+  await page.goto(url.href);
+  assert.deepEqual(errors, []);
   await page.locator("#pause:enabled").waitFor();
   return { page, errors };
 }

@@ -1,2 +1,6 @@
 import { defineConfig } from "astro/config";
-export default defineConfig({ devToolbar: { enabled: false } });
+
+export default defineConfig({
+  base: process.env.BELLWAKE_BASE || "/",
+  devToolbar: { enabled: false },
+});
