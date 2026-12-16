@@ -59,11 +59,15 @@ pause and resume. Use `--ui none` to play without an overlay. With
 `--all-features`, choose `--ui gpui`, `--ui egui`, `--ui slint` or `--ui iced`
 to draw the same controls with a framework.
 
-To [compare all six modes](crates/desktop/README.md#comparing-presentation-costs),
-append `--bench 480` to the selected mode and repeat with the same window size.
+Each [standalone desktop client](clients/) has its own Cargo workspace and
+lockfile. The commands below run just GPUI, compare the six dependency
+graphs, then [benchmark all six executables](crates/desktop/README.md#comparing-presentation-costs)
+on a visible display. The comparison script requires Python 3.11 or newer.
 
 ```sh
-cargo run --release --locked -p bellwake-desktop --all-features -- --ui gpui --bench 480
+cargo run --release --locked --manifest-path clients/desktop-gpui/Cargo.toml
+python3 benchmarks/compare.py controlled --check
+python3 benchmarks/compare.py controlled
 ```
 
 ## Optional server
@@ -82,10 +86,20 @@ Push a topic branch so the required check can pass before merging into `main`.
 
 ## Test and compare
 
+The [quality guide](docs/quality.md) lists coverage by component, open gaps
+and how to reproduce the pull request checks. The suite includes generated
+gameplay inputs, visual baselines, mutation testing and native/Wasm
+performance comparisons against the base revision.
+
+For a quick check of the simulation and rendered frames, run
+`cargo test --locked -p bellwake-game`. The broader checks follow.
+
 ```sh
 cargo fmt --all --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-targets --all-features
+python3 -B -m unittest discover -s benchmarks
+python3 benchmarks/compare.py controlled --verify-only
 cd web
 npm ci
 npx playwright install chromium
@@ -94,9 +108,8 @@ npm test
 npm run bench
 ```
 
-The full workspace build includes every desktop UI and needs the
-[platform prerequisites](crates/desktop/README.md). For a lightweight
-gameplay check use `cargo test -p bellwake-game`. Browser tests can use
+The root all-features build includes every desktop UI and needs the
+[platform prerequisites](crates/desktop/README.md). Browser tests can use
 `CHROMIUM` to select an existing executable. See the platform guides for
 Swift and Kotlin host checks.
 

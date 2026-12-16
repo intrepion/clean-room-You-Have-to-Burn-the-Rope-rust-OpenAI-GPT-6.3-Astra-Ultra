@@ -1,0 +1,33 @@
+{
+  "web": {
+    "web/play.ts": [100, 100],
+    "web/discovery.ts": [100, 100]
+  },
+  "swift": {
+    "swift/host": [100, null, 95]
+  },
+  "kotlin": {
+    "kotlin/host": [98, 91],
+    "c/jni-host": [100, null]
+  },
+  "python": {
+    "benchmarks/compare.py": [100, 100],
+    "benchmarks/dependencies.py": [100, 100]
+  },
+  "rust": {
+    "rust/game": [100, 100],
+    "rust/game-art": [100, 100],
+    "rust/web": [100, null],
+    "rust/mobile": [100, 100],
+    "rust/server": [94, 100],
+    "rust/desktop": [100, null],
+    "rust/desktop-core": [100, 100],
+    "rust/presentation": [80, 68],
+    "rust/desktop-raw": [100, 100],
+    "rust/desktop-none": [100, null],
+    "rust/desktop-gpui": [95, 100],
+    "rust/desktop-egui": [96, 100],
+    "rust/desktop-iced": [100, 87],
+    "rust/desktop-slint": [93, 75]
+  }
+}

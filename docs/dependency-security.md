@@ -32,9 +32,11 @@ The [shared script](../scripts/check-dependencies.sh) runs these checks.
 
 - npm audits the web lockfile, including development dependencies, and fails
   on moderate or higher severity.
-- Cargo Audit checks the Rust lockfile for vulnerabilities, unsoundness and
-  yanked releases. Unmaintained crates are reported as warnings.
-- Cargo Deny checks advisories and sources across all workspace features.
+- Cargo Audit checks the root lockfile and each independent
+  `clients/desktop-*/Cargo.lock` for vulnerabilities, unsoundness and yanked
+  releases. Unmaintained crates are reported as warnings.
+- Cargo Deny checks advisories and sources with all features enabled in each
+  workspace. Each desktop client needs its own manifest and committed lockfile.
   Review new sources in [deny.toml](../deny.toml) before adding dependencies
   from Git or a registry other than crates.io.
 
@@ -68,7 +70,8 @@ package upgrades separate from [security updates](https://docs.github.com/en/cod
   Dependabot checks weekly for updates and groups them into one version PR.
 
 For a finding, trace the parent with `npm explain PACKAGE` in `web/` or
-`cargo tree --all-features -i CRATE` at the root. Update the dependency and
-lockfile, then rerun the scan and the affected tests. If an upstream version
+`cargo tree --locked --all-features -i CRATE` in the affected workspace.
+For a shared dependency, check each affected lockfile. Update the dependency
+and lockfiles, then rerun the scan and the affected tests. If an upstream version
 range blocks a fix, test any temporary override against each consumer and
 remove it once upstream accepts a patched release.

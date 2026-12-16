@@ -33,7 +33,7 @@ jobs:
         with:
           tool: cargo-audit@0.23.0,cargo-deny@0.22.3
           fallback: none
-      - name: Audit npm and the entire Cargo workspace
+      - name: Audit npm and all Cargo workspaces
         run: scripts/check-dependencies.sh
       - name: Review dependency changes in the pull request
         if: github.event_name == 'pull_request'

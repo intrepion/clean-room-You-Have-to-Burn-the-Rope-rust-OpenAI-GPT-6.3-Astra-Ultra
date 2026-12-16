@@ -16,6 +16,8 @@ payoff of waking a sleeping sky whale are original.
   Draw the timer and pause menu by default with a hand-written overlay
   (`--ui raw`). Compare GPUI, egui, Slint and Iced on the same game frames
   and UI transitions. Keep `--ui none` for the bare wgpu baseline.
+  Give each desktop mode its own Cargo workspace and lockfile. Share the
+  game, controls, rendering path and benchmark workload across all six.
 - Play must work without the game server. Discover capabilities in the
   background when configured, through Rust, Axum, ConnectRPC and SQLite.
   Save sync, speedrun leaderboards, multiplayer and voice are future work.

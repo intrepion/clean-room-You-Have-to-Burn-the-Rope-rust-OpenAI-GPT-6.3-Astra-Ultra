@@ -3,12 +3,15 @@ package dev.intrepion.bellwake
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 
-private fun probe(reply: String): String {
+private fun probe(reply: String, status: Int = 200): String {
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     server.createContext("/bellwake.v1.GameService/GetCapabilities") { request ->
         val body = reply.toByteArray()
         request.responseHeaders.set("Content-Type", "application/json")
-        request.sendResponseHeaders(200, body.size.toLong())
+        val valid = request.requestMethod == "POST" &&
+            request.requestHeaders.getFirst("Connect-Protocol-Version") == "1" &&
+            request.requestBody.bufferedReader().use { it.readText() } == "{}"
+        request.sendResponseHeaders(if (valid) status else 400, body.size.toLong())
         request.responseBody.use { it.write(body) }
     }
     server.start()
@@ -21,8 +24,12 @@ private fun probe(reply: String): String {
 
 fun main() {
     check(discoveryStatus(null) == "LOCAL")
+    check(discoveryStatus("   ") == "LOCAL")
+    check(discoveryStatus("file:///tmp") == "OFFLINE")
     check(discoveryStatus("https://127.0.0.1:1") == "OFFLINE")
     check(probe("""{"apiVersion":1}""") == "ONLINE")
+    check(probe("""{"apiVersion":1}""", status = 503) == "OFFLINE")
+    check(probe("{") == "OFFLINE")
     check(probe("""{"apiVersion":1.9}""") == "OFFLINE")
     check(probe("""{"apiVersion":"1"}""") == "OFFLINE")
     val limit = """{"apiVersion":1}""".padEnd(4096)

@@ -1,5 +1,3 @@
-#![cfg(feature = "wgpu")]
-
 use bellwake_desktop::{
     Client,
     ui::{Choice, Panel, Ui, Viewport},
@@ -34,7 +32,7 @@ fn interactive() -> Client {
 fn every_enabled_ui_draws_a_live_timer_and_both_pause_menu_choices() {
     for &name in ENABLED {
         let ui = Ui::parse(name).unwrap();
-        let mut renderer = ui.renderer().unwrap().unwrap();
+        let mut renderer = ui.renderer(bellwake_desktop::ADAPTERS).unwrap().unwrap();
         let hud = Panel::Hud {
             tenths: 0,
             hovered: false,
@@ -263,4 +261,102 @@ fn restoring_focus_with_space_held_cannot_confirm_restart() {
     );
     press(&mut client, NamedKey::Space);
     assert_eq!(client.game.ticks(), 0);
+}
+
+#[test]
+fn inactive_or_paused_controls_cannot_steer_or_change_the_menu() {
+    let mut client = interactive();
+    client.press(0.2);
+    client.focus(true); // A repeated focus event must preserve the active press.
+    client.advance(16_667);
+    assert!(client.game.position().0 < 50);
+    client.release();
+    press(&mut client, NamedKey::Escape);
+    client.press(0.8);
+    client.advance(100_000);
+    assert_eq!(client.game.ticks(), 1);
+    assert!(client.title().contains("Paused"));
+
+    client.hover(Some((400., 320.)));
+    let panel = Some(Panel::Menu {
+        tenths: 0,
+        selected: Choice::Restart,
+    });
+    assert_eq!(client.panel(), panel);
+    client.focus(false);
+    client.hover(Some((400., 260.)));
+    client.press_at(Some((400., 320.)));
+    press(&mut client, NamedKey::Enter);
+    assert_eq!(client.panel(), panel);
+
+    client.focus(true);
+    press(&mut client, NamedKey::ArrowUp);
+    press(&mut client, NamedKey::ArrowLeft);
+    client.keyboard_input(Key::Named(NamedKey::Tab), ElementState::Released, false);
+    assert!(matches!(
+        client.panel(),
+        Some(Panel::Menu {
+            selected: Choice::Resume,
+            ..
+        })
+    ));
+    press(&mut client, NamedKey::Escape);
+    client.keyboard_input(Key::Named(NamedKey::Escape), ElementState::Released, false);
+    assert!(client.playing());
+    assert_eq!(client.controls.sample(), 0);
+    press(&mut client, NamedKey::Escape);
+    client.keyboard_input(Key::Character("R"), ElementState::Pressed, false);
+    assert_eq!(client.game.ticks(), 0);
+}
+
+#[test]
+fn the_viewport_rejects_points_in_horizontal_bars() {
+    let viewport = Viewport::fit(960, 700);
+    assert_eq!(viewport.point(100., 79.), None);
+    assert_eq!(viewport.point(100., 80.), Some((100., 0.)));
+    assert_eq!(viewport.point(100., 620.), None);
+}
+
+#[cfg(feature = "gpui")]
+#[test]
+fn gpui_reproduces_the_raw_bitmap_panels() {
+    let mut raw = Ui::Raw
+        .renderer(bellwake_desktop::ADAPTERS)
+        .unwrap()
+        .unwrap();
+    let mut gpui = Ui::Gpui
+        .renderer(bellwake_desktop::ADAPTERS)
+        .unwrap()
+        .unwrap();
+    for panel in [
+        Panel::Hud {
+            tenths: 0,
+            hovered: false,
+        },
+        Panel::Hud {
+            tenths: 1234,
+            hovered: true,
+        },
+        Panel::Menu {
+            tenths: 27,
+            selected: Choice::Resume,
+        },
+        Panel::Menu {
+            tenths: 27,
+            selected: Choice::Restart,
+        },
+    ] {
+        let reference = raw.paint(panel).unwrap();
+        let actual = gpui.paint(panel).unwrap();
+        assert!(reference == actual, "{panel:?} bitmap rendering diverged");
+    }
+}
+
+#[test]
+fn a_press_below_the_timer_still_jumps() {
+    let mut client = interactive();
+    let before = client.game.position();
+    client.press_at(Some((150., 60.)));
+    client.advance(16_667);
+    assert!(client.game.position().1 < before.1);
 }

@@ -4,13 +4,9 @@ pub enum Ui {
     #[default]
     Raw,
     None,
-    #[cfg(feature = "gpui")]
     Gpui,
-    #[cfg(feature = "egui")]
     Egui,
-    #[cfg(feature = "slint")]
     Slint,
-    #[cfg(feature = "iced")]
     Iced,
 }
 
@@ -19,46 +15,29 @@ impl Ui {
         match name {
             "raw" => Ok(Self::Raw),
             "none" => Ok(Self::None),
-            #[cfg(feature = "gpui")]
             "gpui" => Ok(Self::Gpui),
-            #[cfg(feature = "egui")]
             "egui" => Ok(Self::Egui),
-            #[cfg(feature = "slint")]
             "slint" => Ok(Self::Slint),
-            #[cfg(feature = "iced")]
             "iced" => Ok(Self::Iced),
-            _ if matches!(name, "gpui" | "egui" | "slint" | "iced") => Err(
-                "Rebuild bellwake-desktop with --features <ui> or --all-features to enable this UI",
-            ),
             _ => Err("Expected --ui raw|none|gpui|egui|slint|iced"),
         }
     }
 
-    pub fn renderer(self) -> Result<Option<Box<dyn PanelRenderer>>, String> {
-        match self {
-            Self::Raw => Ok(Some(Box::new(raw::Renderer::default()))),
-            Self::None => Ok(None),
-            #[cfg(feature = "gpui")]
-            Self::Gpui => Ok(Some(Box::new(gpui::Renderer::new()?))),
-            #[cfg(feature = "egui")]
-            Self::Egui => Ok(Some(Box::new(egui::Renderer::new()?))),
-            #[cfg(feature = "slint")]
-            Self::Slint => Ok(Some(Box::new(slint::Renderer::new()?))),
-            #[cfg(feature = "iced")]
-            Self::Iced => Ok(Some(Box::new(iced::Renderer::new()?))),
+    pub fn renderer(self, adapters: &[Adapter]) -> Result<Option<Box<dyn PanelRenderer>>, String> {
+        if self == Self::None {
+            return Ok(None);
         }
+        let adapter = adapters.iter().find(|a| a.ui == self)
+            .ok_or_else(|| format!("This executable does not include {self:?}. Use its standalone client or enable the feature in the combined launcher."))?;
+        (adapter.create)().map(Some)
     }
 }
 
-#[cfg(feature = "egui")]
-mod egui;
-#[cfg(feature = "gpui")]
-mod gpui;
-#[cfg(feature = "iced")]
-mod iced;
-mod raw;
-#[cfg(feature = "slint")]
-mod slint;
+/// Each executable registers only the adapters it links.
+pub struct Adapter {
+    pub ui: Ui,
+    pub create: fn() -> Result<Box<dyn PanelRenderer>, String>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {

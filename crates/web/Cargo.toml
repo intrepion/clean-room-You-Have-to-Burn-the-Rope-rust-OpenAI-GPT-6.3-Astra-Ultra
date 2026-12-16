@@ -8,4 +8,4 @@ license.workspace = true
 bellwake-game.workspace = true
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]

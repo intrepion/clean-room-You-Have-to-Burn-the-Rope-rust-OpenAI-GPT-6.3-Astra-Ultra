@@ -1,0 +1,6 @@
+[run]
+branch = True
+source = benchmarks
+omit = */test_*.py
+patch = subprocess
+data_file = ${PWD}/target/quality/python/.coverage
