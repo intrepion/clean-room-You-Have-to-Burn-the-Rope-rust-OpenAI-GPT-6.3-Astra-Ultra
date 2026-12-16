@@ -47,7 +47,7 @@ fn only_supported_connect_replies_mark_the_running_client_online() {
 
 fn check_discovery(status: &str, body: &str, expected: bool) {
     use std::{
-        io::{Read, Write},
+        io::{ErrorKind, Read, Write},
         net::TcpListener,
         thread,
         time::{Duration, Instant},
@@ -89,13 +89,18 @@ fn check_discovery(status: &str, body: &str, expected: bool) {
             .to_ascii_lowercase()
             .contains("connect-protocol-version: 1\r\n")
     );
-    write!(
-        stream,
+    let response = format!(
         "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
-    ).unwrap();
-    // Wait for the client to finish reading before checking the status.
-    assert_eq!(stream.read(&mut [0]).unwrap(), 0);
+    );
+    stream.write_all(response.as_bytes()).unwrap();
+    // Rejecting a redirect can close the socket with unread body bytes.
+    // In that case the server may see a reset instead of EOF.
+    match stream.read(&mut [0]) {
+        Ok(0) => {}
+        Err(e) if status == "302 Found" && e.kind() == ErrorKind::ConnectionReset => {}
+        other => panic!("unexpected connection close for {status}: {other:?}"),
+    }
     let deadline = Instant::now()
         + if expected {
             Duration::from_secs(2)
