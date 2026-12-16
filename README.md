@@ -1,5 +1,7 @@
 # Bellwake
 
+**[Play Bellwake on GitHub Pages](https://intrepion.github.io/clean-room-You-Have-to-Burn-the-Rope-rust-OpenAI-GPT-6.3-Astra-Ultra/)**
+
 Climb five floating islands and jump into the bronze bell to wake a sleeping
 sky whale. Bellwake is an original, single-room pixel platformer. It uses
 one Rust simulation and renderer across web, desktop, iOS and Android.
@@ -33,6 +35,12 @@ On the web, use P to pause, M for sound and F for fullscreen where supported.
 For a static site run `npm run build` and serve `web/dist/` at the site
 root over HTTP. The Astro scripts compile the Wasm module before each
 build or dev launch. Restart the dev command after Rust changes.
+
+The [Pages workflow](.github/workflows/pages.yml) tests the browser game
+under the repository path and publishes `web/dist/` after web or shared game
+changes reach `main`. The hosted game runs locally in your browser with
+the optional server disabled. To test a subdirectory build locally, run
+`BELLWAKE_BASE=/example/ npm test` from `web/`.
 
 ## Run locally on other platforms
 
