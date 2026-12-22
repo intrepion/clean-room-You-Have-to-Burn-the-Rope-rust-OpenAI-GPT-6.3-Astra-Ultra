@@ -29,7 +29,7 @@ jobs:
         working-directory: web
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install Rust audit tools
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-audit@0.23.0,cargo-deny@0.22.3
           fallback: none
